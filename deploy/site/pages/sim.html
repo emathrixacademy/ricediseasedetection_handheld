@@ -111,6 +111,12 @@ footer{margin-top:40px;text-align:center}
   .top,.hgrid{grid-template-columns:minmax(0,1fr)}
   h1{font-size:22px}
 }
+.advice{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--panel,transparent)}
+.advice h4{margin:0 0 6px;font-size:16px}
+.advice ol{margin:6px 0;padding-left:22px}
+.advice li{margin:5px 0}
+.advice .src{font-size:13px;color:var(--muted)}
+.advice .draft{display:inline-block;font-size:12px;font-weight:700;background:#fff1c2;color:#6b4e00;border-radius:6px;padding:1px 7px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -197,6 +203,8 @@ footer{margin-top:40px;text-align:center}
   </div>
   <h3>Class probabilities</h3>
   <div class="cards" id="probs"><div class="empty">Press SCAN to run the pipeline.</div></div>
+  <h3>What to do <span class="muted" style="font-weight:400">(press MENU on the scanner)</span></h3>
+  <div id="advice" class="advice"><div class="empty">After a scan, the predefined recommendation for the result appears here and on the scanner's "What to do" page.</div></div>
 </section>
 
 <footer class="muted">eMathrix Technologies &middot; Rice Plant Health Scanner research prototype</footer>
@@ -218,6 +226,17 @@ const ANALYTES = {
   NO3: { label: "Nitrate", pol: -1, e0: 0.0, e1: -0.8, ep: -0.45 }
 };
 const MODES = [["H2O2"], ["NO3"], ["H2O2", "NO3"]];
+// Predefined recommendations: the device's pi5/advisory.json, served at /advisory.json.
+let ADVICE = null;
+fetch("/advisory.json").then(r => r.ok ? r.json() : null).then(d => { ADVICE = d; }).catch(() => {});
+function adviceFor(diagnosis, confidence) {
+  if (!ADVICE) return null;
+  const uncertain = confidence < (ADVICE.min_confidence ?? 0.6);
+  const e = uncertain ? ADVICE.uncertain : ADVICE.classes[diagnosis];
+  if (!e) return null;
+  return { uncertain, title: e.title, actions: e.actions.map(a => a.screen),
+           details: e.actions.map(a => a.detail), sources: e.sources || [], reviewed: !!ADVICE.reviewed };
+}
 // Simulated plant response, also used as the built-in biosensor calibration:
 // [peak height uA, peak voltage V] per analyte and class.
 const BIO = {
@@ -256,7 +275,7 @@ const modeLabel = idx => MODES[idx].map(a => ANALYTES[a].label).join(" + ");
 // ---------------------------------------------------------------- state
 const S = {
   busy: false, modeIdx: 0, battery: 3.9, battWarned: false, sweepS: 3,
-  screen: { kind: "status", data: null, sim: false },
+  screen: { kind: "status", data: null, sim: false }, last: null,
   curves: [], xr: [-0.2, 0.6]
 };
 
@@ -342,11 +361,30 @@ function drawWarning(title, msg) {
   let y = 56;
   for (const line of wrap(msg, 18, 216).slice(0, 8)) { txt(line, 12, y, 18, INK, "left", false); y += 26; }
 }
+function drawAdvice(a, sim) {
+  if (!a) { drawWarning("WHAT TO DO", "No recommendation is defined for this result."); return; }
+  const accent = a.uncertain ? WARN : BRAND;
+  frame("WHAT TO DO", accent, sim);
+  let y = 44;
+  for (const line of wrap(a.title, 19, 216).slice(0, 2)) { txt(line, 12, y, 19, INK); y += 24; }
+  y += 4;
+  const bottom = sim ? 262 : 292;
+  a.actions.forEach((act, i) => {
+    const lines = wrap(act, 14, 200);
+    if (y + 18 * lines.length > bottom) return;
+    lc.fillStyle = accent; lc.beginPath(); lc.arc(20, y + 9, 8, 0, 7); lc.fill();
+    txt(String(i + 1), 20, y + 3.5, 11, "#0a0e0c", "center");
+    for (const line of lines) { txt(line, 34, y, 14, INK); y += 18; }
+    y += 6;
+  });
+  if (!a.reviewed) txt("Draft advice - not yet reviewed", 120, bottom + 6, 11, MUTED, "center");
+}
 function renderLcd() {
   const s = S.screen;
   if (s.kind === "status") drawStatus(s.data || menuData("ready"));
   else if (s.kind === "result") drawResult(s.data, s.sim);
   else if (s.kind === "warning") drawWarning(s.data.title, s.data.msg);
+  else if (s.kind === "advice") drawAdvice(s.data, s.sim);
 }
 function show(kind, data, sim = false) { S.screen = { kind, data, sim }; renderLcd(); }
 function menuData(state) {
@@ -393,9 +431,18 @@ function press(btn, id) {
     show("status", { biosensor: modeLabel(S.modeIdx), press: "SCAN to measure" });
     log(`MODE: biosensor measures ${modeLabel(S.modeIdx)}.`);
   } else {
-    pollBattery();
-    if (S.screen.kind !== "warning") show("status", menuData(null));
-    log("MENU: status screen.");
+    const k = S.screen.kind, last = S.last;
+    if (last && k === "result") {
+      show("advice", last.advice, last.sim);
+      log("MENU: What to do (predefined recommendation).");
+    } else if (last && k === "status") {
+      show("result", last.data, last.sim);
+      log("MENU: back to the result.");
+    } else {
+      pollBattery();
+      if (S.screen.kind !== "warning") show("status", menuData(null));
+      log("MENU: status screen.");
+    }
   }
 }
 
@@ -759,12 +806,25 @@ async function runScan() {
   }
   details.Fused = fused.modalities.join("+") || "-";
   show("result", { diagnosis: fused.diagnosis, confidence: fused.confidence, details }, !trained);
+  const adv = adviceFor(fused.diagnosis, fused.confidence);
+  S.last = { data: S.screen.data, sim: !trained, advice: adv };
+  renderAdvice(adv);
   setLed("on");
   setStep(7);
   const right = fused.diagnosis === cls;
   log(`Result: ${LABELS[fused.diagnosis][0]} (${Math.round(fused.confidence * 100)}%) · ` +
       (right ? "matches the leaf." : `the leaf really has ${LABELS[cls][0].toLowerCase()}.`));
   S.busy = false;
+}
+
+function renderAdvice(a) {
+  const el = $("advice");
+  if (!a) { el.innerHTML = '<div class="empty">No recommendation available.</div>'; return; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  el.innerHTML = `<h4>${esc(a.title)}${a.reviewed ? "" : '<span class="draft">DRAFT, not yet reviewed</span>'}</h4>` +
+    `<ol>${a.details.map((d, i) => `<li><b>${esc(a.actions[i])}.</b> ${esc(d)}</li>`).join("")}</ol>` +
+    (a.sources.length ? `<div class="src">Sources: ${a.sources.map(esc).join("; ")}</div>` : "") +
+    (a.uncertain ? '<div class="src">Shown because the confidence is below the threshold for a specific recommendation.</div>' : "");
 }
 
 // ---------------------------------------------------------------- wiring

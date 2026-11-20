@@ -219,6 +219,38 @@ class LCDDriver:
             y += 26
         self._show(img, f"warning {title}: {message}")
 
+    def show_advice(self, advice, mock=False):
+        """The "What to do" page: the predefined actions for the last result.
+
+        ``advice`` comes from ai.advisory.Advisory.lookup(). Unreviewed
+        (draft) advice says so in the footer; so does a simulated result.
+        """
+        if not advice:
+            return self.show_warning("WHAT TO DO", "No recommendation is defined for this result.")
+        accent = WARN if advice.get("uncertain") else BRAND
+        img, d = self._frame("WHAT TO DO", accent=accent, sim=mock)
+        y = 44
+        for line in _wrap(d, advice["title"], _font(19), self.width - 24)[:2]:
+            d.text((12, y), line, font=_font(19), fill=INK)
+            y += 24
+        y += 4
+        body = _font(14)
+        bottom = self.height - (58 if mock else 28)
+        for i, action in enumerate(advice["actions"], 1):
+            lines = _wrap(d, action, body, self.width - 40)
+            if y + 18 * len(lines) > bottom:
+                break
+            d.ellipse((12, y + 1, 28, y + 17), fill=accent)
+            d.text((20, y + 9), str(i), font=_font(11), fill=(10, 14, 12), anchor="mm")
+            for line in lines:
+                d.text((34, y), line, font=body, fill=INK)
+                y += 18
+            y += 6
+        if not advice.get("reviewed"):
+            d.text((self.width // 2, bottom + 12), "Draft advice - not yet reviewed",
+                   font=_font(11), fill=MUTED, anchor="mm")
+        self._show(img, f"advice {advice['title']}: " + "; ".join(advice["actions"]))
+
 
 if __name__ == "__main__":
     lcd = LCDDriver()

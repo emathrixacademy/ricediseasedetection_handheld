@@ -61,6 +61,11 @@ BIOSENSOR_FULL_SCALE_UA = 16.5   # 1.65 V / 100 kOhm, see WIRING.md section 4
 BIOSENSOR_CALIBRATION_PATH = os.getenv(
     "BIOSENSOR_CALIBRATION_PATH", os.path.join(MODEL_DIR, "biosensor_calibration.json"))
 
+# Predefined management recommendations shown after a result (MENU button).
+# Maintained by the research team; deploy/site/advisory.json must be a copy.
+ADVISORY_PATH = os.getenv(
+    "ADVISORY_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "advisory.json"))
+
 # Database
 DATABASE_URL = os.getenv(
     "DATABASE_URL",

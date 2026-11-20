@@ -130,6 +130,9 @@ class FusedDiagnosis(Base):
     mock: Mapped[bool] = mapped_column(Boolean, default=False,
                                        server_default=text("false"))
     degraded: Mapped[Optional[str]] = mapped_column(Text)
+    # The predefined recommendation shown for this result (pi5/advisory.json
+    # entry, with its version and whether it had been reviewed).
+    recommendation: Mapped[Optional[dict]] = mapped_column(JSONType)
     diagnosed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -69,12 +69,14 @@ CREATE TABLE IF NOT EXISTS fused_diagnoses (
     -- simulated rows can never be mistaken for field data.
     mock             BOOLEAN NOT NULL DEFAULT FALSE,
     degraded         TEXT,
+    recommendation   JSONB,
     diagnosed_at     TIMESTAMP DEFAULT NOW()
 );
 
 -- Re-runnable upgrade for databases created before the provenance columns.
 ALTER TABLE fused_diagnoses ADD COLUMN IF NOT EXISTS mock BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE fused_diagnoses ADD COLUMN IF NOT EXISTS degraded TEXT;
+ALTER TABLE fused_diagnoses ADD COLUMN IF NOT EXISTS recommendation JSONB;
 
 -- Device telemetry / system logs.
 CREATE TABLE IF NOT EXISTS system_logs (

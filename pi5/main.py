@@ -8,7 +8,8 @@ One scan:
 Buttons (on the ESP32, forwarded as DATA:BUTTON:<n>):
     1 SCAN  run a scan
     2 MODE  cycle what the biosensor measures: H2O2, nitrate, or both
-    3 MENU  show the status screen (battery, mode, subsystems)
+    3 MENU  after a result: result -> "What to do" (predefined recommendations)
+            -> status screen (battery, mode, subsystems) -> result
 
 Every subsystem is imported defensively: if a package or its hardware is
 missing the scanner keeps running in a degraded (mock) mode, and says so on
@@ -41,10 +42,11 @@ try:
     from pi5.ai import RGBClassifier, NIRClassifier, DecisionFusion
     from pi5.ai.biosensor_model import BiosensorClassifier
     from pi5.ai.dpv_features import extract_features
+    from pi5.ai.advisory import Advisory
 except Exception as exc:  # pragma: no cover
     print(f"[main] ai package unavailable: {exc}")
     RGBClassifier = NIRClassifier = DecisionFusion = BiosensorClassifier = None
-    extract_features = None
+    extract_features = Advisory = None
 
 try:
     from pi5.comms import UARTBridge
@@ -88,6 +90,9 @@ class RiceScanner:
         self.nir_clf = NIRClassifier() if NIRClassifier else None
         self.bio_clf = BiosensorClassifier() if BiosensorClassifier else None
         self.fusion = DecisionFusion() if DecisionFusion else None
+        self.advisory = Advisory() if Advisory else None
+        self.last_result = None
+        self.screen = "status"      # status | result | advice
 
         # Comms + display
         self.uart = UARTBridge() if UARTBridge else None
@@ -282,6 +287,12 @@ class RiceScanner:
         scan_mock = any(not e.endswith(":uncalibrated") and
                         not e.startswith("biosensor_") for e in scan_degraded)
 
+        # Predefined recommendations for the result (not generated).
+        advice = None
+        if self.advisory:
+            advice = self.advisory.lookup(fused.get("final_diagnosis"),
+                                          fused.get("final_confidence", 0.0))
+
         result.update({
             "rgb": rgb_res,
             "nir": nir_res,
@@ -292,6 +303,7 @@ class RiceScanner:
             "rgb_path": rgb_path if self.rgb_cam else None,
             "nir_path": nir_path if self.nir_cam else None,
             "battery_v": self.battery_v,
+            "advice": advice,
             "mock": scan_mock,
             "degraded": sorted(scan_degraded),
         })
@@ -313,6 +325,8 @@ class RiceScanner:
                 mock=scan_mock,
                 details=details,
             )
+        self.last_result = result
+        self.screen = "result"
         if self.uart:
             try:
                 self.uart.set_led("ON")
@@ -376,6 +390,7 @@ class RiceScanner:
                     final_confidence=fused.get("final_confidence"),
                     mock=bool(result.get("mock")),
                     degraded=",".join(result.get("degraded") or []) or None,
+                    recommendation=result.get("advice"),
                 ))
                 if result.get("battery_v") is not None:
                     sess.add(db_pkg.SystemLog(
@@ -400,6 +415,24 @@ class RiceScanner:
             "subsystems": "all OK" if not self.degraded else f"{len(self.degraded)} degraded",
         })
 
+    def menu_next(self):
+        """MENU: result -> What to do -> status -> result (or status if no scan yet)."""
+        r = self.last_result
+        if r and self.screen == "result":
+            self.screen = "advice"
+            if self.lcd:
+                self.lcd.show_advice(r.get("advice"), mock=bool(r.get("mock")))
+        elif r and self.screen == "status":
+            self.screen = "result"
+            fused = r.get("fused", {})
+            if self.lcd:
+                self.lcd.show_result(fused.get("final_diagnosis", "unknown"),
+                                     float(fused.get("final_confidence", 0.0)),
+                                     mock=bool(r.get("mock")))
+        else:
+            self.screen = "status"
+            self.show_menu()
+
     def handle_button(self, button):
         if button == BTN_SCAN:
             res = self.run_scan()
@@ -410,10 +443,11 @@ class RiceScanner:
             self.mode_index = (self.mode_index + 1) % len(config.ANALYTE_MODES)
             mode = " + ".join(config.ANALYTES[a]["label"] for a in self.analytes)
             print(f"[main] biosensor mode: {mode}")
+            self.screen = "status"
             if self.lcd:
                 self.lcd.show_status({"biosensor": mode, "press": "SCAN to measure"})
         elif button == BTN_MENU:
-            self.show_menu()
+            self.menu_next()
 
     def run_forever(self, poll_interval=0.2):
         """Block waiting for button events over UART."""
@@ -457,6 +491,12 @@ def _print_result(result):
         f = r.get("features") or {}
         print(f"Biosensor   : {r.get('analyte')} {r.get('status')} "
               f"peak {f.get('peak_height_ua', '-')} uA")
+    advice = result.get("advice")
+    if advice:
+        draft = "" if advice.get("reviewed") else "  (draft, not yet reviewed)"
+        print(f"What to do  : {advice['title']}{draft}")
+        for i, a in enumerate(advice["actions"], 1):
+            print(f"   {i}. {a}")
     if result.get("mock"):
         print("-" * 50)
         print("*** SIMULATED RESULT -- NOT A REAL MEASUREMENT ***")

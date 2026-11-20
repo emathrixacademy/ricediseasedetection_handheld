@@ -151,4 +151,6 @@ def test_scan_writes_every_table(tmp_path, monkeypatch):
         rows = s.query(db_pkg.BiosensorReading).all()
         assert sorted(r.analyte for r in rows) == ["H2O2", "NO3"]
         assert all(r.features and len(r.raw_adc_values["curve"]) > 100 for r in rows)
-        assert s.query(db_pkg.FusedDiagnosis).one().mock is True
+        fused_row = s.query(db_pkg.FusedDiagnosis).one()
+        assert fused_row.mock is True
+        assert fused_row.recommendation and fused_row.recommendation["actions"]

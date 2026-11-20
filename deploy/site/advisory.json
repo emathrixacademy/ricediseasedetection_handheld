@@ -1,0 +1,78 @@
+{
+  "version": "draft-2026-11-20",
+  "reviewed": false,
+  "reviewed_by": null,
+  "note": "DRAFT for the research team: general practice from the IRRI Rice Knowledge Bank and the PhilRice PalayCheck System. Replace with the team's cited, agronomist-reviewed recommendations, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches.",
+  "min_confidence": 0.5,
+  "uncertain": {
+    "title": "Uncertain result",
+    "actions": [
+      {"screen": "Do not act on this scan alone", "detail": "The scanner is not confident enough to recommend an action for this reading."},
+      {"screen": "Scan 2-3 other leaves", "detail": "Scan other affected leaves of the same plant and of nearby plants."},
+      {"screen": "Ask your agriculturist", "detail": "If the results still disagree, ask the municipal agriculturist or a PhilRice technician to inspect the field."}
+    ],
+    "sources": []
+  },
+  "classes": {
+    "healthy": {
+      "title": "No problem found",
+      "actions": [
+        {"screen": "Keep scanning weekly", "detail": "Monitor the field regularly; early detection makes any later problem easier to manage."},
+        {"screen": "Follow your fertilizer plan", "detail": "Apply nutrients as recommended for your area and season (PalayCheck key check on nutrient management)."},
+        {"screen": "Keep proper water level", "detail": "Maintain the recommended water depth, or use alternate wetting and drying (AWD) where advised."},
+        {"screen": "Re-scan if symptoms appear", "detail": "Scan again if lesions, streaks, yellowing or leaf rolling appear."}
+      ],
+      "sources": ["PhilRice PalayCheck System", "IRRI Rice Knowledge Bank"]
+    },
+    "rice_blast": {
+      "title": "Rice blast",
+      "actions": [
+        {"screen": "Avoid excess nitrogen", "detail": "High nitrogen favours blast. Do not top-dress extra nitrogen while the disease is active; split future applications."},
+        {"screen": "Keep the field flooded", "detail": "Blast is more severe under drought or aerobic conditions; keep a continuous shallow flood."},
+        {"screen": "Fungicide if severe: ask agri", "detail": "If blast spreads at booting to heading, a registered fungicide may be needed; follow the label and your agriculturist's advice."},
+        {"screen": "Next season: resistant variety", "detail": "Plant blast-resistant varieties and remove infected stubble and weed hosts after harvest."}
+      ],
+      "sources": ["IRRI Rice Knowledge Bank: Blast (leaf and collar)", "PhilRice Rice Doctor"]
+    },
+    "bacterial_leaf_blight": {
+      "title": "Bacterial leaf blight",
+      "actions": [
+        {"screen": "Balance fertilizer, add K", "detail": "Avoid excess nitrogen; apply balanced NPK with adequate potassium."},
+        {"screen": "Drain field now and then", "detail": "Draining the field intermittently, except at flowering, reduces spread; avoid flooding from infected fields."},
+        {"screen": "Remove infected stubble", "detail": "Plough under or remove infected stubble, ratoons and weed hosts; keep levees and canals clean."},
+        {"screen": "Next season: resistant variety", "detail": "There is no effective chemical cure. Use clean seed and resistant varieties, and do not clip seedlings at transplanting."}
+      ],
+      "sources": ["IRRI Rice Knowledge Bank: Bacterial blight", "PhilRice Rice Doctor"]
+    },
+    "nitrogen_deficiency": {
+      "title": "Nitrogen deficiency",
+      "actions": [
+        {"screen": "Top-dress nitrogen (urea)", "detail": "Apply nitrogen fertilizer; base the rate on a soil test or the recommendation for your area."},
+        {"screen": "Use the Leaf Color Chart", "detail": "Use the Leaf Color Chart (LCC) to decide when and how much nitrogen to apply."},
+        {"screen": "Split applications", "detail": "Split nitrogen into several applications (e.g. early tillering and panicle initiation) to reduce losses."},
+        {"screen": "Apply on moist soil", "detail": "Apply when the soil is moist or water is shallow, then keep the field flooded to reduce nitrogen loss."}
+      ],
+      "sources": ["IRRI Rice Knowledge Bank: Nitrogen deficiency", "PhilRice: Leaf Color Chart"]
+    },
+    "water_deficit": {
+      "title": "Water deficit",
+      "actions": [
+        {"screen": "Irrigate now", "detail": "Restore a shallow flood as soon as possible; rice is most sensitive from panicle initiation to flowering."},
+        {"screen": "Check levees and leaks", "detail": "Repair levees and seal leaks so the field holds water."},
+        {"screen": "AWD: re-flood at 15 cm", "detail": "If practising alternate wetting and drying, re-flood when the water level is 15 cm below the soil surface, and keep flooded at flowering."},
+        {"screen": "Next season: tolerant variety", "detail": "In drought-prone fields plant drought-tolerant varieties and plan planting to the water supply."}
+      ],
+      "sources": ["IRRI Rice Knowledge Bank: Water management (AWD)", "PhilRice PalayCheck System"]
+    },
+    "heat_stress": {
+      "title": "Heat stress",
+      "actions": [
+        {"screen": "Keep standing water", "detail": "A standing water layer cools the crop, especially at flowering."},
+        {"screen": "Avoid drought stress", "detail": "Do not let the field dry while temperatures are high; drought and heat together are worse."},
+        {"screen": "Next season: shift planting", "detail": "Adjust the planting date so flowering avoids the hottest weeks of the season."},
+        {"screen": "Use heat-tolerant variety", "detail": "Plant heat-tolerant varieties recommended for your area."}
+      ],
+      "sources": ["IRRI Rice Knowledge Bank: Heat stress", "PhilRice"]
+    }
+  }
+}
