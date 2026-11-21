@@ -22,6 +22,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import samples_page
 import wiring
 
 HERE = Path(__file__).resolve().parent
@@ -116,6 +117,12 @@ field. Two cameras photograph the leaf in colour and near-infrared, a microneedl
 H&#8322;O&#8322; and nitrate in the plant's sap, and AI on the scanner combines them into one
 diagnosis. No internet needed.</p>
 
+<h2>Sample tests on real photos</h2>
+<a class="big" href="/samples">Open the sample tests</a>
+<div class="box">The scanner's model trained and tested on real rice-leaf field photos: the
+photo, where the model looked, its answer against the dataset's label, and what the scanner
+would advise, for 10 photos the model never saw.</div>
+
 <h2>3D scanner</h2>
 <a class="big" href="/cad">Open the interactive 3D model</a>
 <div class="box">Turn, zoom and look inside the handheld scanner, tap any part for what it does,
@@ -168,6 +175,7 @@ CSV for Excel.</div>
 <h2>All pages</h2><ul>
 <li><a href="/cad">Interactive 3D model of the scanner</a></li>
 <li><a href="/biosensor">3D biosensor</a></li>
+<li><a href="/samples">Sample tests on real photos</a></li>
 <li><a href="/sim">Scanner simulation</a></li>
 <li><a href="/process">How it works</a></li>
 <li><a href="/advice">Recommendations (What to do)</a></li>
@@ -463,6 +471,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, f.read_bytes())
         if path == "/process":
             return self._send(200, process())
+        if path == "/samples":
+            css = samples_page.SAMPLES_CSS + ":root{--bad:#d64545}"
+            return self._send(200, page("Rice Scanner Sample Tests", samples_page.body(),
+                                        "Real rice-leaf photos through the scanner's model.",
+                                        wide=True, extra=css))
+        if path.startswith("/samples/"):
+            name = path[len("/samples/"):]
+            f = samples_page.SAMPLES_DIR / name
+            if samples_page.SAMPLE_FILE.match(name) and f.is_file():
+                ctype = {".png": "image/png", ".json": "application/json"}.get(
+                    Path(name).suffix, "image/jpeg")
+                return self._send(200, f.read_bytes(), ctype)
         if path == "/advice":
             return self._send(200, advice_page())
         if path == "/advisory.json":

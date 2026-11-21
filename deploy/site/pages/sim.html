@@ -189,7 +189,7 @@ footer{margin-top:40px;text-align:center}
       </ol>
       <h3>Camera frames</h3>
       <div class="imgs">
-        <figure><canvas id="rgb" width="440" height="260"></canvas><figcaption>RGB camera</figcaption></figure>
+        <figure><canvas id="rgb" width="440" height="260"></canvas><figcaption id="rgbCap">RGB camera</figcaption></figure>
         <figure><canvas id="nir" width="440" height="260"></canvas><figcaption id="nirCap">NIR camera, NDVI false colour</figcaption></figure>
       </div>
     </div>
@@ -562,6 +562,76 @@ function clearImages() {
   $("nirCap").textContent = "NIR camera, NDVI false colour";
 }
 
+// ---------------------------------------------------------------- live camera with real photos
+// Real field photos (Paddy Doctor dataset) published by training/sample_tests.py, with their
+// violet VARI maps. Conditions without public photos keep the drawn leaf.
+const PHOTOS = {};
+const LIVE = { on: true, photo: null, idx: {}, t0: performance.now() };
+fetch("/samples/samples.json").then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  for (const smp of d.samples) {
+    const rgb = new Image(), map = new Image();
+    rgb.src = `/samples/sample_${String(smp.n).padStart(2, "0")}_rgb.jpg`;
+    map.src = `/samples/sample_${String(smp.n).padStart(2, "0")}_index.png`;
+    (PHOTOS[smp.dataset_label] = PHOTOS[smp.dataset_label] || []).push({ rgb, map, smp });
+  }
+  pickPhoto();
+}).catch(() => {});
+function pickPhoto() {
+  const cls = $("truth").value, list = PHOTOS[cls];
+  if (!list || !list.length) { LIVE.photo = null; return; }
+  LIVE.idx[cls] = ((LIVE.idx[cls] ?? -1) + 1) % list.length;
+  LIVE.photo = list[LIVE.idx[cls]];
+}
+function cover(c, im, dx, dy, zoom) {
+  const r = Math.max(440 / im.width, 260 / im.height) * zoom;
+  const w = im.width * r, h = im.height * r;
+  c.drawImage(im, (440 - w) / 2 + dx, (260 - h) / 2 + dy, w, h);
+}
+function stamp(c, label, live) {
+  const t = new Date(), ts = t.toTimeString().slice(0, 8);
+  c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(0, 0, 440, 22);
+  c.font = "600 12px ui-monospace, Consolas, monospace"; c.textBaseline = "middle"; c.textAlign = "left";
+  c.fillStyle = "#fff"; c.fillText(label, 8, 11);
+  c.textAlign = "right"; c.fillText(ts, 432, 11);
+  if (live) {
+    const on = Math.floor(performance.now() / 500) % 2 === 0;
+    c.fillStyle = on ? "#ff3b30" : "rgba(255,59,48,.35)";
+    c.beginPath(); c.arc(100, 11, 5, 0, 7); c.fill();
+    c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText("LIVE", 109, 11);
+  } else {
+    c.fillStyle = "#ffd60a"; c.textAlign = "left"; c.fillText("CAPTURED", 95, 11);
+  }
+}
+function drawPhotoFrame(live) {
+  const ph = LIVE.photo;
+  if (!ph || !ph.rgb.complete || !ph.map.complete || !ph.rgb.naturalWidth) return false;
+  const t = (performance.now() - LIVE.t0) / 1000;
+  const dx = live ? 6 * Math.sin(t * 0.9) : 0, dy = live ? 4 * Math.sin(t * 1.3 + 1) : 0;
+  const z = live ? 1.06 + 0.01 * Math.sin(t * 0.7) : 1.06;
+  for (const c of [rctx, nctx]) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = "#000"; c.fillRect(0, 0, 440, 260); }
+  cover(rctx, ph.rgb, dx, dy, z); cover(nctx, ph.map, dx, dy, z);
+  stamp(rctx, "CAM0 RGB", live); stamp(nctx, "CAM1 NoIR", live);
+  const smp = ph.smp;
+  $("rgbCap").textContent = `RGB camera · real field photo, ${smp.source_file} (Paddy Doctor dataset)`;
+  $("nirCap").textContent = "Vegetation index map (VARI from the photo's colours; the scanner's NoIR camera gives NDVI)" +
+    (smp.index && smp.index.vari_mean !== undefined ? ` · mean VARI ${smp.index.vari_mean.toFixed(2)}` : "");
+  return true;
+}
+function liveLoop() {
+  if (LIVE.on) {
+    if (!drawPhotoFrame(true) && !LIVE.drawn) {
+      drawLeaf($("truth").value); drawNir();
+      $("rgbCap").textContent = "RGB camera · drawn: no public photo of this condition";
+      $("nirCap").textContent = "NIR camera, NDVI false colour (drawn)";
+      LIVE.drawn = true;
+    }
+  }
+  requestAnimationFrame(liveLoop);
+}
+requestAnimationFrame(liveLoop);
+$("truth").addEventListener("change", () => { LIVE.on = true; LIVE.drawn = false; pickPhoto(); });
+
 // ---------------------------------------------------------------- simulated biosensor
 function makeCurve(an, cls, contact) {
   const a = ANALYTES[an], dir = Math.sign(a.e1 - a.e0);
@@ -766,7 +836,8 @@ async function runScan() {
   const calibrated = $("cal").checked, contact = $("contact").checked, analytes = MODES[S.modeIdx];
   log(`Scanning: biosensor ${modeLabel(S.modeIdx)}.`);
   S.curves = []; S.xr = analytes.length > 1 ? [-0.8, 0.6] : analytes[0] === "H2O2" ? [-0.2, 0.6] : [-0.8, 0];
-  clearImages(); plotDpv(); featTable([]); renderProbs({ bioWhy: "Waiting for the sweep." });
+  LIVE.on = true; LIVE.drawn = false; pickPhoto();
+  plotDpv(); featTable([]); renderProbs({ bioWhy: "Waiting for the sweep." });
   setStep(0);
   if (pollBattery()) await sleep(1800);
   show("status", { state: "scanning", id: hex8() });
@@ -774,9 +845,17 @@ async function runScan() {
   // 1. capture
   setStep(1);
   await sleep(500);
-  drawLeaf(cls);
-  const ndvi = clamp(drawNir() + 0.01 * gauss(), -1, 1);
-  $("nirCap").textContent = `NIR camera, NDVI false colour · mean NDVI ${ndvi.toFixed(2)}`;
+  let ndvi, idxLabel = "NDVI";
+  LIVE.on = false;
+  if (drawPhotoFrame(false)) {
+    const ix = LIVE.photo.smp.index || {};
+    ndvi = ix.vari_mean ?? 0; idxLabel = "VARI";
+  } else {
+    drawLeaf(cls);
+    ndvi = clamp(drawNir() + 0.01 * gauss(), -1, 1);
+    $("rgbCap").textContent = "RGB camera · drawn: no public photo of this condition";
+    $("nirCap").textContent = `NIR camera, NDVI false colour (drawn) · mean NDVI ${ndvi.toFixed(2)}`;
+  }
   await sleep(600);
   // 2. biosensor sweeps, one per selected analyte
   setStep(2);
@@ -814,7 +893,7 @@ async function runScan() {
   // 6. show + save
   setStep(6);
   await sleep(400);
-  const details = { NDVI: ndvi.toFixed(2) };
+  const details = { [idxLabel]: ndvi.toFixed(2) };
   for (const cv of S.curves) {
     details[ANALYTES[cv.an].label] = cv.feat ? `${cv.feat.peak_height_ua.toFixed(2)} uA`
       : cv.status.replace("_", " ").toLowerCase();

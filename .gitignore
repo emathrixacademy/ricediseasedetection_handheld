@@ -58,3 +58,6 @@ docs/SYSTEM_REPORT.md
 
 # TFT driver preview frame (written off the Pi)
 pi5/data/lcd_preview.png
+
+# Public datasets (downloaded, not committed)
+training/dataset/public/
