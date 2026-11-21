@@ -207,6 +207,20 @@ footer{margin-top:40px;text-align:center}
   <div id="advice" class="advice"><div class="empty">After a scan, the predefined recommendation for the result appears here and on the scanner's "What to do" page.</div></div>
 </section>
 
+<section class="panel" id="advTest" aria-label="Recommendation test">
+  <h2>Recommendation test</h2>
+  <p class="muted" style="margin-top:0">Runs the scanner automatically: one scan for each of the six
+  conditions with trained models, then three scans with untrained models (low confidence), plus two
+  exact checks at the confidence threshold. Each scan is checked against the rule: below the
+  threshold the scanner must show <b>Uncertain result</b>, otherwise the advice for the diagnosed
+  condition; and <b>MENU</b> must cycle result &rarr; What to do &rarr; status &rarr; result. Watch
+  the scanner screen while it runs (about 20 s).</p>
+  <button class="chip on" type="button" id="bTest">Run recommendation test</button>
+  <span id="testStatus" class="muted" style="margin-left:10px"></span>
+  <div class="tw" style="margin-top:12px"><table id="testTable"></table></div>
+  <p id="testSummary" style="font-weight:700;margin:10px 0 0"></p>
+</section>
+
 <footer class="muted">eMathrix Technologies &middot; Rice Plant Health Scanner research prototype</footer>
 </main>
 
@@ -255,7 +269,8 @@ const FEATS = [
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+let TIME_SCALE = 1;   // < 1 during the recommendation test
+const sleep = ms => new Promise(r => setTimeout(r, ms * TIME_SCALE));
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 function gauss() {
   let u = 0, v = 0;
@@ -826,6 +841,77 @@ function renderAdvice(a) {
     (a.sources.length ? `<div class="src">Sources: ${a.sources.map(esc).join("; ")}</div>` : "") +
     (a.uncertain ? '<div class="src">Shown because the confidence is below the threshold for a specific recommendation.</div>' : "");
 }
+
+// ---------------------------------------------------------------- recommendation test
+function expectedAdvice(diagnosis, confidence) {
+  if (!ADVICE) return null;
+  return confidence < (ADVICE.min_confidence ?? 0.6) ? ADVICE.uncertain.title : ADVICE.classes[diagnosis].title;
+}
+async function menuCycleOk(adviceTitle) {
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    press(3, "bMenu");
+    seen.push(S.screen.kind === "advice" ? `advice:${S.screen.data && S.screen.data.title}` : S.screen.kind);
+    await sleep(700);
+  }
+  return { ok: seen[0] === `advice:${adviceTitle}` && seen[1] === "status" && seen[2] === "result", seen };
+}
+async function runAdviceTest() {
+  if (S.busy || S.testing) return;
+  if (!ADVICE) { $("testStatus").textContent = "Recommendations not loaded; reload the page."; return; }
+  S.testing = true; $("bTest").disabled = true;
+  const saved = { truth: $("truth").value, models: $("models").value, cal: $("cal").checked,
+                  contact: $("contact").checked, sweepS: S.sweepS, battery: S.battery };
+  const thr = ADVICE.min_confidence ?? 0.6;
+  const rows = [];
+  const head = "<tr><th>#</th><th>Leaf really has</th><th>Models</th><th>Diagnosis</th>" +
+               "<th>Confidence</th><th>Advice shown</th><th>Expected</th><th>MENU cycle</th><th>Result</th></tr>";
+  const esc = t => String(t).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const draw = () => {
+    $("testTable").innerHTML = head + rows.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${esc(r.leaf)}</td><td>${esc(r.models)}</td><td>${esc(r.dx)}</td>` +
+      `<td>${esc(r.conf)}</td><td>${esc(r.shown)}</td><td>${esc(r.expected)}</td><td>${esc(r.menu)}</td>` +
+      `<td style="color:${r.pass ? "var(--brand)" : "#d64545"};font-weight:700">${r.pass ? "PASS" : "FAIL"}</td></tr>`).join("");
+  };
+  try {
+    $("cal").checked = true; $("contact").checked = true; S.battery = Math.max(S.battery, 3.8);
+    S.battWarned = false; updateBattUI(); S.sweepS = 0.6; TIME_SCALE = 0.2;
+    const cases = CLASSES.map(c => [c, "trained"]).concat([["rice_blast", "random"], ["healthy", "random"], ["water_deficit", "random"]]);
+    for (let i = 0; i < cases.length; i++) {
+      const [cls, models] = cases[i];
+      $("testStatus").textContent = `Scan ${i + 1} of ${cases.length}: ${LABELS[cls][0]}, ${models === "trained" ? "trained" : "untrained"} models`;
+      $("truth").value = cls; $("models").value = models;
+      await runScan();
+      await sleep(1500);
+      const d = S.screen.data, adv = S.last && S.last.advice;
+      const exp = expectedAdvice(d.diagnosis, d.confidence);
+      const menu = await menuCycleOk(adv && adv.title);
+      const pass = !!adv && adv.title === exp && menu.ok;
+      rows.push({ leaf: LABELS[cls][0], models: models === "trained" ? "trained" : "untrained",
+                  dx: LABELS[d.diagnosis][0], conf: `${Math.round(d.confidence * 100)}%`,
+                  shown: adv ? adv.title : "none", expected: exp, menu: menu.ok ? "OK" : menu.seen.join(" > "), pass });
+      draw();
+    }
+    // Exact threshold checks on the rule itself.
+    for (const [c, label] of [[thr - 0.01, "just below"], [thr, "at"]]) {
+      const a = adviceFor("bacterial_leaf_blight", c), exp = expectedAdvice("bacterial_leaf_blight", c);
+      rows.push({ leaf: "(rule check)", models: "-", dx: "Bacterial leaf blight", conf: `${(c * 100).toFixed(0)}% (${label} threshold)`,
+                  shown: a ? a.title : "none", expected: exp, menu: "-", pass: !!a && a.title === exp });
+      draw();
+    }
+    const passed = rows.filter(r => r.pass).length, unc = rows.filter(r => r.shown === ADVICE.uncertain.title).length;
+    $("testSummary").textContent = `${passed} of ${rows.length} checks passed` +
+      ` · ${unc} showed "${ADVICE.uncertain.title}" (confidence below ${Math.round(thr * 100)}%)` +
+      (passed === rows.length ? " · ALL PASS" : " · SEE FAILURES ABOVE");
+    $("testSummary").style.color = passed === rows.length ? "var(--brand)" : "#d64545";
+    $("testStatus").textContent = "Done.";
+  } finally {
+    $("truth").value = saved.truth; $("models").value = saved.models; $("cal").checked = saved.cal;
+    $("contact").checked = saved.contact; S.sweepS = saved.sweepS; S.battery = saved.battery;
+    TIME_SCALE = 1; updateBattUI(); S.testing = false; $("bTest").disabled = false;
+  }
+}
+$("bTest").addEventListener("click", runAdviceTest);
 
 // ---------------------------------------------------------------- wiring
 $("bScan").addEventListener("click", () => press(1, "bScan"));

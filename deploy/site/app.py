@@ -328,7 +328,8 @@ def advice_page() -> str:
     return page("Rice Scanner Recommendations", f"""<p><a href="/">&larr; Project page</a></p>
 <h1>What to do: recommendations</h1>
 <p class="muted">Shown on the scanner's "What to do" page (MENU button) after a diagnosis. The
-bold text is what fits on the 2.4&Prime; screen; the full sentence is saved with each scan.</p>
+bold text is what fits on the 2.4&Prime; screen; the full sentence is saved with each scan.
+<a href="/sim#advTest">Try it: run the recommendation test in the simulation</a>.</p>
 {status}{body}""", "Predefined management recommendations for each condition the rice "
                 "scanner detects.")
 
