@@ -1,36 +1,38 @@
-"""Sample tests on real public photos: train, test on unseen photos, publish 10 samples.
+"""Train the scanner's colour model on public rice photos, test it, publish 10 samples.
 
-What this does, step by step:
+Two models, both the scanner's own (train_rgb.build_model: MobileNetV3-Small,
+ImageNet start, the scanner's training augmentations, class-weighted loss):
 
-1. Reads the Paddy Doctor photos (Petchiammal et al., 2022; field photos of
-   paddy in Tamil Nadu, India) for the three scanner classes that have public
-   data: healthy ("normal"), rice blast ("blast") and bacterial leaf blight.
-   Extract them first (see --help) into <data>/<class>/*.jpg.
-2. Groups near-duplicate photos (difference hash, Hamming distance <= 6):
-   repeated shots of one leaf stay together, so a leaf is never in both
-   training and test.
-3. Splits the groups 70 / 15 / 15 per class (utils.split_dataset.assign_groups).
-4. Trains the scanner's RGB model (train_rgb.build_model: MobileNetV3-Small,
-   ImageNet start, the training augmentations) with class-weighted loss.
-5. Tests on the test photos only: accuracy, per-class recall and precision,
-   confusion matrix.
-6. Picks 10 test photos by rule, not by result: classes in turn, groups in
-   turn, from the middle of each class's sorted list. The pick never looks at
-   the model's answer.
-7. For each sample: the model's probabilities, a violet-to-yellow VARI map
-   (a vegetation index from the photo's own colours) with the measured plant
-   outline and the most stressed spot, colour measurements, the reading
-   (fixed rules below) and the recommendation the scanner would show.
+A. Cross-dataset test (--holdout). Trained on the non-held-out sources only,
+   then tested on every photo of the held-out sources: datasets from other
+   fields, cameras and seasons that it never saw. This is the honest estimate
+   of how the model does on a new field.
+B. Combined model. Trained on all sources. Near-duplicate photos (difference
+   hash, Hamming distance <= 6) are grouped, and whole groups are split
+   70 / 15 / 15 per source and class, so one leaf is never in both training
+   and test. This is the model the scanner uses (--export).
 
-Outputs (default deploy/site/samples): samples.json, sample_NN_rgb.jpg,
-sample_NN_index.png. The trained model goes to runs/paddy_v1/ (and with
---export, pi5/models/rgb_model.onnx plus its class-order file).
+Each source and class is capped (--cap photos, by whole groups) so that no
+single dataset dominates. Photos are resized once to at most 512 px into a
+cache next to the datasets.
 
-This is a stand-in for the scanner's model: colour photos only, from another
-camera and another country. NIR and biosensor readings do not exist for these
-photos. Retrain on the scanner's own captures for real results.
+10 samples are then picked from model B's test photos by rule, not by result
+(classes in turn, sources in turn within a class, groups in turn, from the
+middle of each sorted list). For each: the model's probabilities, a
+violet-to-yellow VARI map (a vegetation index from the photo's own colours)
+with the measured plant outline and the most discoloured spot, colour
+measurements, a reading from fixed rules, and the advice the scanner would
+show.
 
-    python training/sample_tests.py --data training/dataset/public/paddy_doctor/images
+Outputs: deploy/site/samples/ (samples.json, sample_NN_rgb.jpg,
+sample_NN_index.png), runs/public_v2/ (models), and with --export
+pi5/models/rgb_model.onnx plus its class-order file.
+
+Colour photos only: the public datasets have no near-infrared image and no
+biosensor reading. Fine-tune on the scanner's own captures (train_rgb.py
+--init-from) for the final model.
+
+    python training/sample_tests.py --holdout sethy_india,bangladesh --export
 """
 
 import argparse
@@ -54,17 +56,52 @@ from utils.split_dataset import assign_groups  # noqa: E402
 CLASSES = ["bacterial_leaf_blight", "healthy", "rice_blast"]   # ImageFolder order
 LABELS = {"healthy": "Healthy", "rice_blast": "Rice blast",
           "bacterial_leaf_blight": "Bacterial leaf blight"}
-DATASET = {
-    "name": "Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease "
-            "Classification and Benchmarking",
-    "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). "
-                "IEEE Dataport. https://dx.doi.org/10.21227/hz4v-af08",
-    "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification",
-    "classes_used": {"normal": "healthy", "blast": "rice_blast",
-                     "bacterial_leaf_blight": "bacterial_leaf_blight"},
-    "note": "Smartphone photos of paddy in the field, Tamil Nadu, India, 480 x 640. "
-            "Labels are the dataset authors'.",
+PUBLIC = os.path.join(HERE, "dataset", "public")
+# Each source: <PUBLIC>/<key>/images/<class>/*.jpg, extracted from the parquet files.
+SOURCES = {
+    "paddy_doctor": {
+        "name": "Paddy Doctor",
+        "place": "Tamil Nadu, India",
+        "note": "Smartphone photos of paddy in the field, 480 x 640.",
+        "classes_used": {"normal": "healthy", "blast": "rice_blast",
+                         "bacterial_leaf_blight": "bacterial_leaf_blight"},
+        "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). "
+                    "Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease "
+                    "Classification and Benchmarking. IEEE Dataport. "
+                    "https://dx.doi.org/10.21227/hz4v-af08",
+        "licence": "Not stated on the copy used; confirm on IEEE Dataport.",
+        "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification",
+    },
+    "sethy_india": {
+        "name": "Rice Leaf Disease Image Samples (Sethy)",
+        "place": "Odisha, India",
+        "note": "Field photos of single leaves, 300 x 300.",
+        "classes_used": {"Bacterialblight": "bacterial_leaf_blight", "Blast": "rice_blast"},
+        "citation": "Sethy PK, Barpanda NK, Rath AK, Behera SK (2020). Deep feature based rice "
+                    "leaf disease identification using support vector machine. Computers and "
+                    "Electronics in Agriculture 175:105527. Data: Mendeley Data, "
+                    "doi:10.17632/fwcj7stb8r.2",
+        "licence": "CC BY 4.0",
+        "source": "https://huggingface.co/datasets/Project-AgML/rice_leaf_disease_classification_india",
+    },
+    "bangladesh": {
+        "name": "Rice Leaf Disease and Pest Dataset",
+        "place": "Bangladesh",
+        "note": "Field photos, mostly square, up to 3472 px.",
+        "classes_used": {"Healthy": "healthy", "Rice Blast": "rice_blast"},
+        "citation": "Hasan A, Layes TA, Afridi AS, Rifat SH, Nur FN, Moon NN (2025). A "
+                    "comprehensive dataset of rice leaf images for disease detection using "
+                    "machine learning. Data in Brief 111977. Data: Mendeley Data, "
+                    "doi:10.17632/vwv3nry3wr.1",
+        "licence": "CC BY 4.0",
+        "source": "https://huggingface.co/datasets/Project-AgML/rice_disease_classification_bangladesh",
+    },
 }
+CACHE = os.path.join(PUBLIC, "_cache512")
+# Data-loading worker processes. Each one loads its own copy of PyTorch; on a
+# Windows PC with little free memory they can die ("handle is invalid"). The
+# photos are pre-shrunk into CACHE, so loading in the main process is cheap.
+WORKERS = int(os.environ.get("SAMPLE_TESTS_WORKERS", "0"))
 SAMPLE_COUNT = 10
 SURE_ABOVE = 0.9          # reading wording only
 SPOT_EVEN, SPOT_MILD = 0.15, 0.35   # VARI drop at the spot: wording only, not agronomic
@@ -75,6 +112,24 @@ YB_LOW, YB_HIGH = 0.10, 0.30
 
 # --------------------------------------------------------------------------------------------
 # Data
+
+
+def cached_paths(source, cls):
+    """The source's photos of one class, resized once to at most 512 px."""
+    src = os.path.join(PUBLIC, source, "images", cls)
+    if not os.path.isdir(src):
+        return []
+    dst = os.path.join(CACHE, source, cls)
+    os.makedirs(dst, exist_ok=True)
+    out = []
+    for f in sorted(os.listdir(src)):
+        target = os.path.join(dst, os.path.splitext(f)[0] + ".jpg")
+        if not os.path.exists(target):
+            im = Image.open(os.path.join(src, f)).convert("RGB")
+            im.thumbnail((512, 512), Image.LANCZOS)
+            im.save(target, quality=92)
+        out.append(target)
+    return out
 
 
 def dhash(path, size=8):
@@ -105,22 +160,55 @@ def group_near_duplicates(paths):
     return list(groups.values())
 
 
-def split(data_dir, seed):
+def grouped(source, cls, cap, rng):
+    """{group id: [paths]} for one source and class, capped to about ``cap`` photos."""
+    paths = cached_paths(source, cls)
+    if not paths:
+        return {}
+    groups = sorted(group_near_duplicates(paths), key=lambda g: g[0])
+    rng.shuffle(groups)
+    kept, n = [], 0
+    for g in groups:
+        if cap and n >= cap:
+            break
+        kept.append(g)
+        n += len(g)
+    return {f"{source}/{cls}-g{k:04d}": sorted(g) for k, g in enumerate(kept)}
+
+
+def split(sources, seed, cap):
+    """Grouped 70 / 15 / 15 split per source and class. Items: (path, class, group, source)."""
     rng = random.Random(seed)
     out = {"train": [], "val": [], "test": []}
     info = {}
-    for ci, cls in enumerate(CLASSES):
-        paths = sorted(os.path.join(data_dir, cls, f) for f in os.listdir(os.path.join(data_dir, cls)))
-        groups = group_near_duplicates(paths)
-        named = {f"{cls}-g{k:04d}": g for k, g in enumerate(sorted(groups, key=lambda g: g[0]))}
-        parts = assign_groups(named, (0.70, 0.15, 0.15), rng)
-        gid = {p: g for g, ps in named.items() for p in ps}
-        for subset, files in parts.items():
-            out[subset] += [(f, ci, gid[f]) for f in sorted(files)]
-        info[cls] = {"photos": len(paths), "groups": len(groups),
-                     **{k: len(v) for k, v in parts.items()}}
-        print(f"[split] {cls}: {info[cls]}")
+    for source in sources:
+        for ci, cls in enumerate(CLASSES):
+            named = grouped(source, cls, cap, rng)
+            if not named:
+                continue
+            parts = assign_groups(named, (0.70, 0.15, 0.15), rng)
+            gid = {p: g for g, ps in named.items() for p in ps}
+            for subset, files in parts.items():
+                out[subset] += [(f, ci, gid[f], source) for f in sorted(files)]
+            info.setdefault(source, {})[cls] = {
+                "photos": sum(len(v) for v in named.values()), "groups": len(named),
+                **{k: len(v) for k, v in parts.items()}}
+            print(f"[split] {source}/{cls}: {info[source][cls]}", flush=True)
     return out, info
+
+
+def whole(sources, seed, cap):
+    """All (capped) photos of the sources, for a cross-dataset test."""
+    rng = random.Random(seed + 1)
+    items, info = [], {}
+    for source in sources:
+        for ci, cls in enumerate(CLASSES):
+            named = grouped(source, cls, cap, rng)
+            for g, ps in named.items():
+                items += [(p, ci, g, source) for p in ps]
+            if named:
+                info.setdefault(source, {})[cls] = sum(len(v) for v in named.values())
+    return items, info
 
 
 class Photos:
@@ -131,7 +219,7 @@ class Photos:
         return len(self.items)
 
     def __getitem__(self, i):
-        path, label, _ = self.items[i]
+        path, label = self.items[i][:2]
         return self.tf(Image.open(path).convert("RGB")), label
 
 
@@ -146,11 +234,12 @@ def train(items, epochs, seed, out_path):
     torch.manual_seed(seed)
     tr_tf, va_tf = build_transforms(224, 3)
     tr = torch.utils.data.DataLoader(Photos(items["train"], tr_tf), batch_size=32, shuffle=True,
-                                     num_workers=4, persistent_workers=True)
-    va = torch.utils.data.DataLoader(Photos(items["val"], va_tf), batch_size=64, num_workers=4)
+                                     num_workers=WORKERS, persistent_workers=WORKERS > 0)
+    va = torch.utils.data.DataLoader(Photos(items["val"], va_tf), batch_size=64, num_workers=WORKERS)
     model = build_model("mobilenet_v3_small", len(CLASSES), 3)
-    counts = np.bincount([c for _, c, _ in items["train"]], minlength=len(CLASSES))
-    weights = torch.tensor(counts.sum() / (len(CLASSES) * counts), dtype=torch.float32)
+    counts = np.bincount([it[1] for it in items["train"]], minlength=len(CLASSES))
+    weights = torch.tensor(counts.sum() / (len(CLASSES) * np.maximum(counts, 1)),
+                           dtype=torch.float32)
     loss_fn = nn.CrossEntropyLoss(weight=weights)
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs)
@@ -175,6 +264,18 @@ def train(items, epochs, seed, out_path):
     return model
 
 
+def load_or_train(path, items, epochs, seed, reuse):
+    import torch
+
+    if reuse and os.path.exists(path):
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        model = build_model("mobilenet_v3_small", len(CLASSES), 3)
+        model.load_state_dict(ck["model_state"])
+        print(f"[model] reusing {path}", flush=True)
+        return model
+    return train(items, epochs, seed, path)
+
+
 def evaluate(model, loader):
     import torch
 
@@ -188,7 +289,25 @@ def evaluate(model, loader):
     cm = np.zeros((len(CLASSES), len(CLASSES)), dtype=int)
     for a, b in zip(y, p):
         cm[a, b] += 1
-    return {"accuracy": float((y == p).mean()), "confusion": cm.tolist()}
+    return {"accuracy": float((y == p).mean()), "confusion": cm.tolist(), "y": y, "p": p}
+
+
+def report(model, items):
+    """Accuracy, per-class recall/precision, confusion matrix, and accuracy per source."""
+    import torch
+
+    _, va_tf = build_transforms(224, 3)
+    loader = torch.utils.data.DataLoader(Photos(items, va_tf), batch_size=64, num_workers=WORKERS)
+    m = evaluate(model, loader)
+    cm = np.array(m["confusion"])
+    per_class = {c: {"recall": round(float(cm[i, i] / max(cm[i].sum(), 1)), 3),
+                     "precision": round(float(cm[i, i] / max(cm[:, i].sum(), 1)), 3),
+                     "test_photos": int(cm[i].sum())} for i, c in enumerate(CLASSES)}
+    src = np.array([it[3] for it in items])
+    per_source = {s: {"accuracy": round(float((m["y"][src == s] == m["p"][src == s]).mean()), 3),
+                      "photos": int((src == s).sum())} for s in sorted(set(src))}
+    return {"accuracy": round(m["accuracy"], 4), "photos": int(cm.sum()),
+            "confusion": m["confusion"], "per_class": per_class, "per_source": per_source}
 
 
 # --------------------------------------------------------------------------------------------
@@ -288,6 +407,18 @@ def index_image(img):
     return Image.fromarray(rgb), stats
 
 
+def fit_3x4(img, w=360, h=480):
+    """Centre-crop to the 3:4 card shape, then resize (square photos are not stretched)."""
+    iw, ih = img.size
+    if iw / ih > w / h:
+        nw = int(ih * w / h)
+        img = img.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
+    else:
+        nh = int(iw * h / w)
+        img = img.crop((0, (ih - nh) // 2, iw, (ih - nh) // 2 + nh))
+    return img.resize((w, h), Image.LANCZOS)
+
+
 def reading(truth, pred, conf, colour, index, min_conf):
     t, p = LABELS[truth], LABELS[pred]
     sure = " and was sure" if conf >= SURE_ABOVE else ""
@@ -314,18 +445,29 @@ def reading(truth, pred, conf, colour, index, min_conf):
 
 
 def choose_samples(test_items, count):
-    """Classes in turn, groups in turn, from the middle of each class's sorted list.
+    """Classes in turn; within a class, sources in turn; groups in turn from the middle.
 
-    Looks only at file names and groups, never at the model's answer.
+    Looks only at file names, groups and sources, never at the model's answer.
     """
-    by_class = {c: {} for c in range(len(CLASSES))}
-    for path, c, g in sorted(test_items):
-        by_class[c].setdefault(g, []).append(path)
     queues = {}
-    for c, groups in by_class.items():
-        names = sorted(groups)
-        mid = len(names) // 2
-        queues[c] = [(groups[g][len(groups[g]) // 2], c, g) for g in names[mid:] + names[:mid]]
+    for c in range(len(CLASSES)):
+        per_source = {}
+        for path, ci, g, s in sorted(test_items):
+            if ci == c:
+                per_source.setdefault(s, {}).setdefault(g, []).append(path)
+        lanes = []
+        for s in sorted(per_source):
+            groups = per_source[s]
+            names = sorted(groups)
+            mid = len(names) // 2
+            lanes.append([(groups[g][len(groups[g]) // 2], c, g, s)
+                          for g in names[mid:] + names[:mid]])
+        q = []
+        while any(lanes):
+            for lane in lanes:
+                if lane:
+                    q.append(lane.pop(0))
+        queues[c] = q
     picks, order = [], [CLASSES.index(k) for k in ("healthy", "rice_blast", "bacterial_leaf_blight")]
     while len(picks) < count and any(queues.values()):
         for c in order:
@@ -339,10 +481,14 @@ def choose_samples(test_items, count):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--data", default=os.path.join(HERE, "dataset", "public", "paddy_doctor", "images"))
+    ap.add_argument("--sources", default=",".join(SOURCES))
+    ap.add_argument("--holdout", default="",
+                    help="sources for the cross-dataset test (model A never sees them)")
+    ap.add_argument("--cap", type=int, default=800, help="max photos per source and class")
+    ap.add_argument("--holdout-cap", type=int, default=600)
     ap.add_argument("--out", default=os.path.join(ROOT, "deploy", "site", "samples"))
-    ap.add_argument("--run", default=os.path.join(ROOT, "runs", "paddy_v1"))
-    ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--run", default=os.path.join(ROOT, "runs", "public_v2"))
+    ap.add_argument("--epochs", type=int, default=6)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--reuse-model", action="store_true")
     ap.add_argument("--export", action="store_true",
@@ -352,44 +498,56 @@ def main():
     import torch
 
     torch.set_num_threads(max(1, os.cpu_count() or 1))
-    items, split_info = split(args.data, args.seed)
-    model_path = os.path.join(args.run, "model.pt")
-    if args.reuse_model and os.path.exists(model_path):
-        ck = torch.load(model_path, map_location="cpu", weights_only=False)
-        model = build_model("mobilenet_v3_small", len(CLASSES), 3)
-        model.load_state_dict(ck["model_state"])
-        print(f"[model] reusing {model_path}")
-    else:
-        model = train(items, args.epochs, args.seed, model_path)
+    sources = [s for s in args.sources.split(",") if s]
+    holdout = [s for s in args.holdout.split(",") if s]
+    unknown = set(sources + holdout) - set(SOURCES)
+    if unknown:
+        raise SystemExit(f"unknown sources: {sorted(unknown)}")
 
-    _, va_tf = build_transforms(224, 3)
-    test_loader = torch.utils.data.DataLoader(Photos(items["test"], va_tf), batch_size=64, num_workers=4)
-    metrics = evaluate(model, test_loader)
-    cm = np.array(metrics["confusion"])
-    per_class = {c: {"recall": round(float(cm[i, i] / max(cm[i].sum(), 1)), 3),
-                     "precision": round(float(cm[i, i] / max(cm[:, i].sum(), 1)), 3),
-                     "test_photos": int(cm[i].sum())} for i, c in enumerate(CLASSES)}
-    print(f"[test] accuracy {metrics['accuracy']:.3f} on {cm.sum()} unseen photos; {per_class}")
+    cross = None
+    if holdout:
+        print(f"[A] train on {[s for s in sources if s not in holdout]}, test on {holdout}", flush=True)
+        items_a, split_a = split([s for s in sources if s not in holdout], args.seed, args.cap)
+        model_a = load_or_train(os.path.join(args.run, "model_cross.pt"), items_a, args.epochs,
+                                args.seed, args.reuse_model)
+        ext_items, ext_info = whole(holdout, args.seed, args.holdout_cap)
+        cross = {"trained_on": [s for s in sources if s not in holdout], "tested_on": holdout,
+                 "test_photos_by_source": ext_info, "train_split": split_a,
+                 **report(model_a, ext_items)}
+        print(f"[A] cross-dataset accuracy {cross['accuracy']:.3f} on {cross['photos']} photos; "
+              f"{cross['per_source']}", flush=True)
+
+    print(f"[B] train on {sources}", flush=True)
+    items, split_info = split(sources, args.seed, args.cap)
+    model_path = os.path.join(args.run, "model.pt")
+    model = load_or_train(model_path, items, args.epochs, args.seed, args.reuse_model)
+    test = report(model, items["test"])
+    print(f"[B] test accuracy {test['accuracy']:.3f} on {test['photos']} unseen photos; "
+          f"{test['per_source']}", flush=True)
 
     with open(os.path.join(ROOT, "pi5", "advisory.json"), encoding="utf-8") as f:
         advisory = json.load(f)
     min_conf = float(advisory.get("min_confidence", 0.5))
+    _, va_tf = build_transforms(224, 3)
 
     os.makedirs(args.out, exist_ok=True)
+    for f in os.listdir(args.out):                     # no stale sample files
+        if f.startswith("sample_"):
+            os.remove(os.path.join(args.out, f))
     samples = []
-    for n, (path, c, group) in enumerate(choose_samples(items["test"], SAMPLE_COUNT), 1):
+    for n, (path, c, group, source) in enumerate(choose_samples(items["test"], SAMPLE_COUNT), 1):
         img = Image.open(path).convert("RGB")
         probs = predict(model, va_tf(img)[None])
         pi = int(probs.argmax())
         truth, pred, conf = CLASSES[c], CLASSES[pi], float(probs[pi])
         colour = colour_stats(img)
-        small = img.resize((360, 480), Image.LANCZOS)
+        small = fit_3x4(img)
         small.save(os.path.join(args.out, f"sample_{n:02d}_rgb.jpg"), quality=86)
         idx_img, index = index_image(small)
         idx_img.save(os.path.join(args.out, f"sample_{n:02d}_index.png"), optimize=True)
         adv_entry = advisory["uncertain"] if conf < min_conf else advisory["classes"][pred]
         samples.append({
-            "n": n, "source_file": os.path.basename(path), "group": group,
+            "n": n, "source": source, "source_file": os.path.basename(path), "group": group,
             "dataset_label": truth, "predicted": pred, "confidence": round(conf, 4),
             "probabilities": {CLASSES[i]: round(float(p), 4) for i, p in enumerate(probs)},
             "correct": pred == truth, "colour": colour, "index": index,
@@ -397,26 +555,25 @@ def main():
             "advice": {"title": adv_entry["title"], "actions": [a["screen"] for a in adv_entry["actions"]],
                        "uncertain": conf < min_conf, "reviewed": bool(advisory.get("reviewed"))},
         })
-        print(f"[sample {n:02d}] {truth} -> {pred} {conf:.2f}")
+        print(f"[sample {n:02d}] {source} {truth} -> {pred} {conf:.2f}", flush=True)
 
     result = {
         "created": datetime.date.today().isoformat(),
-        "dataset": DATASET, "split": split_info,
+        "datasets": {s: SOURCES[s] for s in sources},
+        "split": split_info, "cap_per_source_class": args.cap,
         "model": {"architecture": "MobileNetV3-Small, ImageNet start, scanner training "
                                   "augmentations, class-weighted loss",
                   "classes": CLASSES, "epochs": args.epochs, "input": "RGB 224 x 224"},
-        "test": {"accuracy": round(metrics["accuracy"], 4), "photos": int(cm.sum()),
-                 "confusion": metrics["confusion"], "per_class": per_class},
+        "test": test, "cross_dataset": cross,
         "min_confidence": min_conf,
         "samples": samples,
     }
     with open(os.path.join(args.out, "samples.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
     print(f"[done] {len(samples)} samples, {sum(s['correct'] for s in samples)} match the label; "
-          f"wrote {args.out}")
+          f"wrote {args.out}", flush=True)
 
     if args.export:
-        sys.path.insert(0, HERE)
         from export_onnx import export
 
         dst = os.path.join(ROOT, "pi5", "models", "rgb_model.onnx")

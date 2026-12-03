@@ -1,39 +1,102 @@
 {
-  "created": "2026-11-21",
-  "dataset": {
-    "name": "Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease Classification and Benchmarking",
-    "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). IEEE Dataport. https://dx.doi.org/10.21227/hz4v-af08",
-    "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification",
-    "classes_used": {
-      "normal": "healthy",
-      "blast": "rice_blast",
-      "bacterial_leaf_blight": "bacterial_leaf_blight"
+  "created": "2026-12-04",
+  "datasets": {
+    "paddy_doctor": {
+      "name": "Paddy Doctor",
+      "place": "Tamil Nadu, India",
+      "note": "Smartphone photos of paddy in the field, 480 x 640.",
+      "classes_used": {
+        "normal": "healthy",
+        "blast": "rice_blast",
+        "bacterial_leaf_blight": "bacterial_leaf_blight"
+      },
+      "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease Classification and Benchmarking. IEEE Dataport. https://dx.doi.org/10.21227/hz4v-af08",
+      "licence": "Not stated on the copy used; confirm on IEEE Dataport.",
+      "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification"
     },
-    "note": "Smartphone photos of paddy in the field, Tamil Nadu, India, 480 x 640. Labels are the dataset authors'."
-  },
-  "split": {
-    "bacterial_leaf_blight": {
-      "photos": 479,
-      "groups": 379,
-      "train": 335,
-      "val": 72,
-      "test": 72
+    "sethy_india": {
+      "name": "Rice Leaf Disease Image Samples (Sethy)",
+      "place": "Odisha, India",
+      "note": "Field photos of single leaves, 300 x 300.",
+      "classes_used": {
+        "Bacterialblight": "bacterial_leaf_blight",
+        "Blast": "rice_blast"
+      },
+      "citation": "Sethy PK, Barpanda NK, Rath AK, Behera SK (2020). Deep feature based rice leaf disease identification using support vector machine. Computers and Electronics in Agriculture 175:105527. Data: Mendeley Data, doi:10.17632/fwcj7stb8r.2",
+      "licence": "CC BY 4.0",
+      "source": "https://huggingface.co/datasets/Project-AgML/rice_leaf_disease_classification_india"
     },
-    "healthy": {
-      "photos": 1764,
-      "groups": 1409,
-      "train": 1234,
-      "val": 265,
-      "test": 265
-    },
-    "rice_blast": {
-      "photos": 1738,
-      "groups": 1250,
-      "train": 1216,
-      "val": 261,
-      "test": 261
+    "bangladesh": {
+      "name": "Rice Leaf Disease and Pest Dataset",
+      "place": "Bangladesh",
+      "note": "Field photos, mostly square, up to 3472 px.",
+      "classes_used": {
+        "Healthy": "healthy",
+        "Rice Blast": "rice_blast"
+      },
+      "citation": "Hasan A, Layes TA, Afridi AS, Rifat SH, Nur FN, Moon NN (2025). A comprehensive dataset of rice leaf images for disease detection using machine learning. Data in Brief 111977. Data: Mendeley Data, doi:10.17632/vwv3nry3wr.1",
+      "licence": "CC BY 4.0",
+      "source": "https://huggingface.co/datasets/Project-AgML/rice_disease_classification_bangladesh"
     }
   },
+  "split": {
+    "paddy_doctor": {
+      "bacterial_leaf_blight": {
+        "photos": 479,
+        "groups": 371,
+        "train": 335,
+        "val": 72,
+        "test": 72
+      },
+      "healthy": {
+        "photos": 800,
+        "groups": 640,
+        "train": 560,
+        "val": 120,
+        "test": 120
+      },
+      "rice_blast": {
+        "photos": 800,
+        "groups": 563,
+        "train": 560,
+        "val": 120,
+        "test": 120
+      }
+    },
+    "sethy_india": {
+      "bacterial_leaf_blight": {
+        "photos": 801,
+        "groups": 265,
+        "train": 560,
+        "val": 121,
+        "test": 120
+      },
+      "rice_blast": {
+        "photos": 800,
+        "groups": 258,
+        "train": 560,
+        "val": 120,
+        "test": 120
+      }
+    },
+    "bangladesh": {
+      "healthy": {
+        "photos": 603,
+        "groups": 77,
+        "train": 516,
+        "val": 44,
+        "test": 43
+      },
+      "rice_blast": {
+        "photos": 696,
+        "groups": 58,
+        "train": 631,
+        "val": 33,
+        "test": 32
+      }
+    }
+  },
+  "cap_per_source_class": 800,
   "model": {
     "architecture": "MobileNetV3-Small, ImageNet start, scanner training augmentations, class-weighted loss",
     "classes": [
@@ -41,44 +104,148 @@
       "healthy",
       "rice_blast"
     ],
-    "epochs": 8,
+    "epochs": 6,
     "input": "RGB 224 x 224"
   },
   "test": {
-    "accuracy": 0.9816,
-    "photos": 598,
+    "accuracy": 0.9697,
+    "photos": 627,
     "confusion": [
       [
-        68,
+        188,
         1,
         3
       ],
       [
         0,
-        263,
-        2
+        156,
+        7
       ],
       [
-        1,
-        4,
-        256
+        2,
+        6,
+        264
       ]
     ],
     "per_class": {
       "bacterial_leaf_blight": {
-        "recall": 0.944,
-        "precision": 0.986,
-        "test_photos": 72
+        "recall": 0.979,
+        "precision": 0.989,
+        "test_photos": 192
+      },
+      "healthy": {
+        "recall": 0.957,
+        "precision": 0.957,
+        "test_photos": 163
+      },
+      "rice_blast": {
+        "recall": 0.971,
+        "precision": 0.964,
+        "test_photos": 272
+      }
+    },
+    "per_source": {
+      "bangladesh": {
+        "accuracy": 0.893,
+        "photos": 75
+      },
+      "paddy_doctor": {
+        "accuracy": 0.965,
+        "photos": 312
+      },
+      "sethy_india": {
+        "accuracy": 1.0,
+        "photos": 240
+      }
+    }
+  },
+  "cross_dataset": {
+    "trained_on": [
+      "paddy_doctor"
+    ],
+    "tested_on": [
+      "sethy_india",
+      "bangladesh"
+    ],
+    "test_photos_by_source": {
+      "sethy_india": {
+        "bacterial_leaf_blight": 605,
+        "rice_blast": 600
+      },
+      "bangladesh": {
+        "healthy": 601,
+        "rice_blast": 680
+      }
+    },
+    "train_split": {
+      "paddy_doctor": {
+        "bacterial_leaf_blight": {
+          "photos": 479,
+          "groups": 371,
+          "train": 335,
+          "val": 72,
+          "test": 72
+        },
+        "healthy": {
+          "photos": 800,
+          "groups": 640,
+          "train": 560,
+          "val": 120,
+          "test": 120
+        },
+        "rice_blast": {
+          "photos": 800,
+          "groups": 563,
+          "train": 560,
+          "val": 120,
+          "test": 120
+        }
+      }
+    },
+    "accuracy": 0.5024,
+    "photos": 2486,
+    "confusion": [
+      [
+        30,
+        30,
+        545
+      ],
+      [
+        0,
+        596,
+        5
+      ],
+      [
+        13,
+        644,
+        623
+      ]
+    ],
+    "per_class": {
+      "bacterial_leaf_blight": {
+        "recall": 0.05,
+        "precision": 0.698,
+        "test_photos": 605
       },
       "healthy": {
         "recall": 0.992,
-        "precision": 0.981,
-        "test_photos": 265
+        "precision": 0.469,
+        "test_photos": 601
       },
       "rice_blast": {
-        "recall": 0.981,
-        "precision": 0.981,
-        "test_photos": 261
+        "recall": 0.487,
+        "precision": 0.531,
+        "test_photos": 1280
+      }
+    },
+    "per_source": {
+      "bangladesh": {
+        "accuracy": 0.545,
+        "photos": 1281
+      },
+      "sethy_india": {
+        "accuracy": 0.457,
+        "photos": 1205
       }
     }
   },
@@ -86,32 +253,33 @@
   "samples": [
     {
       "n": 1,
-      "source_file": "106332.jpg",
-      "group": "healthy-g0718",
+      "source": "bangladesh",
+      "source_file": "HL_464.jpg",
+      "group": "bangladesh/healthy-g0043",
       "dataset_label": "healthy",
       "predicted": "healthy",
-      "confidence": 1.0,
+      "confidence": 0.8316,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 1.0,
-        "rice_blast": 0.0
+        "bacterial_leaf_blight": 0.0024,
+        "healthy": 0.8316,
+        "rice_blast": 0.1661
       },
       "correct": true,
       "colour": {
-        "plant_cover_pct": 96.9,
-        "yellow_brown_pct": 0.5
+        "plant_cover_pct": 15.9,
+        "yellow_brown_pct": 11.5
       },
       "index": {
-        "measured_area_pct": 91.7,
-        "vari_mean": 0.141,
-        "vari_spot": -0.165,
+        "measured_area_pct": 14.2,
+        "vari_mean": 0.041,
+        "vari_spot": -0.159,
         "spot_xy": [
-          211,
-          405
+          221,
+          224
         ],
-        "spot_drop": 0.306
+        "spot_drop": 0.2
       },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (0% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this healthy leaf. The plant tissue is partly yellow or brown (12% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
         "title": "No problem found",
         "actions": [
@@ -126,32 +294,33 @@
     },
     {
       "n": 2,
-      "source_file": "103740.jpg",
-      "group": "rice_blast-g0521",
+      "source": "bangladesh",
+      "source_file": "RB_44.jpg",
+      "group": "bangladesh/rice_blast-g0025",
       "dataset_label": "rice_blast",
       "predicted": "rice_blast",
-      "confidence": 1.0,
+      "confidence": 0.9629,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.0,
-        "rice_blast": 1.0
+        "bacterial_leaf_blight": 0.0007,
+        "healthy": 0.0364,
+        "rice_blast": 0.9629
       },
       "correct": true,
       "colour": {
-        "plant_cover_pct": 68.4,
-        "yellow_brown_pct": 3.0
+        "plant_cover_pct": 17.8,
+        "yellow_brown_pct": 6.0
       },
       "index": {
-        "measured_area_pct": 64.5,
-        "vari_mean": 0.151,
-        "vari_spot": -0.425,
+        "measured_area_pct": 23.3,
+        "vari_mean": 0.056,
+        "vari_spot": -0.376,
         "spot_xy": [
-          227,
-          184
+          309,
+          175
         ],
-        "spot_drop": 0.576
+        "spot_drop": 0.432
       },
-      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is mostly green (3% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is mostly green (6% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
         "title": "Rice blast",
         "actions": [
@@ -166,270 +335,31 @@
     },
     {
       "n": 3,
-      "source_file": "104778.jpg",
-      "group": "bacterial_leaf_blight-g0190",
+      "source": "paddy_doctor",
+      "source_file": "108231.jpg",
+      "group": "paddy_doctor/bacterial_leaf_blight-g0186",
       "dataset_label": "bacterial_leaf_blight",
       "predicted": "bacterial_leaf_blight",
-      "confidence": 1.0,
+      "confidence": 0.9998,
       "probabilities": {
-        "bacterial_leaf_blight": 1.0,
+        "bacterial_leaf_blight": 0.9998,
         "healthy": 0.0,
-        "rice_blast": 0.0
+        "rice_blast": 0.0002
       },
       "correct": true,
       "colour": {
-        "plant_cover_pct": 65.2,
-        "yellow_brown_pct": 6.1
-      },
-      "index": {
-        "measured_area_pct": 47.0,
-        "vari_mean": 0.143,
-        "vari_spot": -0.223,
-        "spot_xy": [
-          193,
-          305
-        ],
-        "spot_drop": 0.365
-      },
-      "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (6% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "Bacterial leaf blight",
-        "actions": [
-          "Balance fertilizer, add K",
-          "Drain field now and then",
-          "Remove infected stubble",
-          "Next season: resistant variety"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 4,
-      "source_file": "104990.jpg",
-      "group": "healthy-g0734",
-      "dataset_label": "healthy",
-      "predicted": "healthy",
-      "confidence": 0.9963,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.9963,
-        "rice_blast": 0.0037
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 95.4,
+        "plant_cover_pct": 96.1,
         "yellow_brown_pct": 2.1
       },
       "index": {
-        "measured_area_pct": 91.3,
-        "vari_mean": 0.195,
-        "vari_spot": -0.101,
+        "measured_area_pct": 92.3,
+        "vari_mean": 0.085,
+        "vari_spot": -0.327,
         "spot_xy": [
-          281,
-          348
+          265,
+          166
         ],
-        "spot_drop": 0.297
-      },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (2% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "No problem found",
-        "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 5,
-      "source_file": "103830.jpg",
-      "group": "rice_blast-g0532",
-      "dataset_label": "rice_blast",
-      "predicted": "rice_blast",
-      "confidence": 0.9997,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0002,
-        "healthy": 0.0,
-        "rice_blast": 0.9997
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 97.4,
-        "yellow_brown_pct": 14.8
-      },
-      "index": {
-        "measured_area_pct": 90.8,
-        "vari_mean": 0.084,
-        "vari_spot": -0.139,
-        "spot_xy": [
-          107,
-          319
-        ],
-        "spot_drop": 0.222
-      },
-      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is partly yellow or brown (15% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "Rice blast",
-        "actions": [
-          "Avoid excess nitrogen",
-          "Keep the field flooded",
-          "Fungicide if severe: ask agri",
-          "Next season: resistant variety"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 6,
-      "source_file": "106263.jpg",
-      "group": "bacterial_leaf_blight-g0192",
-      "dataset_label": "bacterial_leaf_blight",
-      "predicted": "bacterial_leaf_blight",
-      "confidence": 1.0,
-      "probabilities": {
-        "bacterial_leaf_blight": 1.0,
-        "healthy": 0.0,
-        "rice_blast": 0.0
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 85.6,
-        "yellow_brown_pct": 1.1
-      },
-      "index": {
-        "measured_area_pct": 88.9,
-        "vari_mean": 0.191,
-        "vari_spot": -0.351,
-        "spot_xy": [
-          202,
-          292
-        ],
-        "spot_drop": 0.543
-      },
-      "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (1% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "Bacterial leaf blight",
-        "actions": [
-          "Balance fertilizer, add K",
-          "Drain field now and then",
-          "Remove infected stubble",
-          "Next season: resistant variety"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 7,
-      "source_file": "105037.jpg",
-      "group": "healthy-g0740",
-      "dataset_label": "healthy",
-      "predicted": "healthy",
-      "confidence": 1.0,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 1.0,
-        "rice_blast": 0.0
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 90.7,
-        "yellow_brown_pct": 1.7
-      },
-      "index": {
-        "measured_area_pct": 82.0,
-        "vari_mean": 0.115,
-        "vari_spot": -0.056,
-        "spot_xy": [
-          220,
-          425
-        ],
-        "spot_drop": 0.171
-      },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (2% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "No problem found",
-        "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 8,
-      "source_file": "103862.jpg",
-      "group": "rice_blast-g0537",
-      "dataset_label": "rice_blast",
-      "predicted": "healthy",
-      "confidence": 0.9927,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.9927,
-        "rice_blast": 0.0073
-      },
-      "correct": false,
-      "colour": {
-        "plant_cover_pct": 88.8,
-        "yellow_brown_pct": 2.1
-      },
-      "index": {
-        "measured_area_pct": 86.0,
-        "vari_mean": 0.143,
-        "vari_spot": -0.278,
-        "spot_xy": [
-          125,
-          433
-        ],
-        "spot_drop": 0.421
-      },
-      "reading": "The model put this rice blast leaf with its healthy photos. The plant tissue is mostly green (2% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
-      "advice": {
-        "title": "No problem found",
-        "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
-        ],
-        "uncertain": false,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 9,
-      "source_file": "104975.jpg",
-      "group": "bacterial_leaf_blight-g0196",
-      "dataset_label": "bacterial_leaf_blight",
-      "predicted": "bacterial_leaf_blight",
-      "confidence": 1.0,
-      "probabilities": {
-        "bacterial_leaf_blight": 1.0,
-        "healthy": 0.0,
-        "rice_blast": 0.0
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 93.1,
-        "yellow_brown_pct": 1.6
-      },
-      "index": {
-        "measured_area_pct": 89.6,
-        "vari_mean": 0.162,
-        "vari_spot": -0.189,
-        "spot_xy": [
-          47,
-          293
-        ],
-        "spot_drop": 0.351
+        "spot_drop": 0.412
       },
       "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (2% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
@@ -445,33 +375,280 @@
       }
     },
     {
-      "n": 10,
-      "source_file": "105084.jpg",
-      "group": "healthy-g0744",
+      "n": 4,
+      "source": "paddy_doctor",
+      "source_file": "110187.jpg",
+      "group": "paddy_doctor/healthy-g0272",
       "dataset_label": "healthy",
       "predicted": "healthy",
-      "confidence": 0.9974,
+      "confidence": 0.9605,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.9974,
-        "rice_blast": 0.0026
+        "bacterial_leaf_blight": 0.0002,
+        "healthy": 0.9605,
+        "rice_blast": 0.0393
       },
       "correct": true,
       "colour": {
-        "plant_cover_pct": 75.5,
-        "yellow_brown_pct": 1.5
+        "plant_cover_pct": 92.3,
+        "yellow_brown_pct": 76.8
       },
       "index": {
-        "measured_area_pct": 80.6,
-        "vari_mean": 0.082,
-        "vari_spot": -0.637,
+        "measured_area_pct": 86.8,
+        "vari_mean": -0.008,
+        "vari_spot": -0.287,
         "spot_xy": [
-          273,
-          319
+          201,
+          327
         ],
-        "spot_drop": 0.719
+        "spot_drop": 0.278
       },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (2% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is largely yellow or brown (77% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "No problem found",
+        "actions": [
+          "Keep scanning weekly",
+          "Follow your fertilizer plan",
+          "Keep proper water level",
+          "Re-scan if symptoms appear"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 5,
+      "source": "paddy_doctor",
+      "source_file": "107953.jpg",
+      "group": "paddy_doctor/rice_blast-g0315",
+      "dataset_label": "rice_blast",
+      "predicted": "rice_blast",
+      "confidence": 1.0,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0,
+        "healthy": 0.0,
+        "rice_blast": 1.0
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 90.3,
+        "yellow_brown_pct": 1.0
+      },
+      "index": {
+        "measured_area_pct": 85.3,
+        "vari_mean": 0.185,
+        "vari_spot": -0.24,
+        "spot_xy": [
+          111,
+          316
+        ],
+        "spot_drop": 0.425
+      },
+      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is mostly green (1% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "Rice blast",
+        "actions": [
+          "Avoid excess nitrogen",
+          "Keep the field flooded",
+          "Fungicide if severe: ask agri",
+          "Next season: resistant variety"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 6,
+      "source": "sethy_india",
+      "source_file": "BACTERAILBLIGHT5_160.jpg",
+      "group": "sethy_india/bacterial_leaf_blight-g0086",
+      "dataset_label": "bacterial_leaf_blight",
+      "predicted": "bacterial_leaf_blight",
+      "confidence": 1.0,
+      "probabilities": {
+        "bacterial_leaf_blight": 1.0,
+        "healthy": 0.0,
+        "rice_blast": 0.0
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 95.2,
+        "yellow_brown_pct": 5.5
+      },
+      "index": {
+        "measured_area_pct": 88.7,
+        "vari_mean": 0.193,
+        "vari_spot": -0.134,
+        "spot_xy": [
+          58,
+          88
+        ],
+        "spot_drop": 0.326
+      },
+      "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (6% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "Bacterial leaf blight",
+        "actions": [
+          "Balance fertilizer, add K",
+          "Drain field now and then",
+          "Remove infected stubble",
+          "Next season: resistant variety"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 7,
+      "source": "bangladesh",
+      "source_file": "HL_312.jpg",
+      "group": "bangladesh/healthy-g0045",
+      "dataset_label": "healthy",
+      "predicted": "healthy",
+      "confidence": 0.9866,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0002,
+        "healthy": 0.9866,
+        "rice_blast": 0.0132
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 31.1,
+        "yellow_brown_pct": 2.9
+      },
+      "index": {
+        "measured_area_pct": 37.0,
+        "vari_mean": 0.072,
+        "vari_spot": -0.154,
+        "spot_xy": [
+          148,
+          257
+        ],
+        "spot_drop": 0.226
+      },
+      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (3% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "No problem found",
+        "actions": [
+          "Keep scanning weekly",
+          "Follow your fertilizer plan",
+          "Keep proper water level",
+          "Re-scan if symptoms appear"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 8,
+      "source": "sethy_india",
+      "source_file": "BLAST5_033.jpg",
+      "group": "sethy_india/rice_blast-g0105",
+      "dataset_label": "rice_blast",
+      "predicted": "rice_blast",
+      "confidence": 0.9973,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0027,
+        "healthy": 0.0,
+        "rice_blast": 0.9973
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 64.4,
+        "yellow_brown_pct": 19.6
+      },
+      "index": {
+        "measured_area_pct": 68.2,
+        "vari_mean": 0.087,
+        "vari_spot": -0.292,
+        "spot_xy": [
+          220,
+          303
+        ],
+        "spot_drop": 0.379
+      },
+      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is partly yellow or brown (20% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "Rice blast",
+        "actions": [
+          "Avoid excess nitrogen",
+          "Keep the field flooded",
+          "Fungicide if severe: ask agri",
+          "Next season: resistant variety"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 9,
+      "source": "paddy_doctor",
+      "source_file": "103487.jpg",
+      "group": "paddy_doctor/bacterial_leaf_blight-g0192",
+      "dataset_label": "bacterial_leaf_blight",
+      "predicted": "bacterial_leaf_blight",
+      "confidence": 0.974,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.974,
+        "healthy": 0.012,
+        "rice_blast": 0.014
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 92.3,
+        "yellow_brown_pct": 3.0
+      },
+      "index": {
+        "measured_area_pct": 85.6,
+        "vari_mean": 0.13,
+        "vari_spot": -0.172,
+        "spot_xy": [
+          334,
+          447
+        ],
+        "spot_drop": 0.302
+      },
+      "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (3% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "Bacterial leaf blight",
+        "actions": [
+          "Balance fertilizer, add K",
+          "Drain field now and then",
+          "Remove infected stubble",
+          "Next season: resistant variety"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 10,
+      "source": "paddy_doctor",
+      "source_file": "107182.jpg",
+      "group": "paddy_doctor/healthy-g0274",
+      "dataset_label": "healthy",
+      "predicted": "healthy",
+      "confidence": 0.9773,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0056,
+        "healthy": 0.9773,
+        "rice_blast": 0.017
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 90.2,
+        "yellow_brown_pct": 0.3
+      },
+      "index": {
+        "measured_area_pct": 85.9,
+        "vari_mean": 0.229,
+        "vari_spot": -0.034,
+        "spot_xy": [
+          94,
+          314
+        ],
+        "spot_drop": 0.263
+      },
+      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (0% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
         "title": "No problem found",
         "actions": [

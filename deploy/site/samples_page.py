@@ -66,7 +66,12 @@ def _spot(s: dict) -> str:
     return f'{i["vari_spot"]:+.2f}, {i["spot_drop"]:.2f} below the plant average (green +)'
 
 
-def _card(s: dict, classes: list[str]) -> str:
+def _src_name(d: dict, key: str) -> str:
+    ds = d.get("datasets", {}).get(key)
+    return f'{ds["name"]} ({ds["place"]})' if ds else key
+
+
+def _card(s: dict, classes: list[str], d: dict) -> str:
     ok = s["correct"]
     truth, pred = LABELS[s["dataset_label"]], LABELS[s["predicted"]]
     bars = "".join(
@@ -78,11 +83,12 @@ def _card(s: dict, classes: list[str]) -> str:
               + ("" if adv.get("reviewed") else ' <span class="muted">(draft advice)</span>'))
     col = s["colour"]
     n = s["n"]
+    src = _src_name(d, s.get("source", "paddy_doctor"))
     return f"""<article class="sample{' ok' if ok else ''}" id="s{n}">
 <h2>Sample {n} <span class="badge">{'Matches the dataset label' if ok else 'Does not match'}</span></h2>
 <div class="pics">
 <figure style="margin:0"><img src="/samples/sample_{n:02d}_rgb.jpg" alt="Rice leaf photo, sample {n}" loading="lazy">
-<figcaption>Photo (Paddy Doctor dataset, smartphone, field)</figcaption></figure>
+<figcaption>Photo: {_e(src)}, field</figcaption></figure>
 <figure style="margin:0"><img src="/samples/sample_{n:02d}_index.png" alt="Vegetation index map, sample {n}" loading="lazy">
 <figcaption>Vegetation index (VARI) from the photo's colours: yellow = green and vigorous, violet =
 discoloured; white outline = plant area measured, green + = most discoloured spot (5 &times; 5 pixel
@@ -98,8 +104,38 @@ average). The scanner's NoIR camera gives true NDVI.</figcaption></figure>
 </table></div>
 <div class="bars">{bars}</div>
 <div class="read"><b>Reading:</b> {_e(s["reading"])}</div>
-<div class="foot">File {_e(s["source_file"])} &middot; test group {_e(s["group"])}</div>
+<div class="foot">File {_e(s["source_file"])} &middot; {_e(src)} &middot; test group {_e(s["group"])}</div>
 </article>"""
+
+
+ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight"]
+
+
+def _confusion(t: dict, classes: list[str]) -> str:
+    idx = {c: i for i, c in enumerate(classes)}
+    cm = t["confusion"]
+    present = [c for c in ORDER if sum(cm[idx[c]]) > 0]
+    rows = "".join(
+        f"<tr><th>{_e(LABELS[a])}</th>" + "".join(
+            f'<td class="n">{cm[idx[a]][idx[b]]}</td>' for b in ORDER) + "</tr>" for a in present)
+    head = "".join(f'<th class="n">{_e(LABELS[b])}</th>' for b in ORDER)
+    return (f'<div class="wrap"><table><tr><th>Label (rows) / model output (columns)</th>{head}</tr>'
+            f"{rows}</table></div>")
+
+
+def _metrics(t: dict, d: dict, headline: str) -> str:
+    cls = "".join(
+        f'<div class="metric"><b>{100 * t["per_class"][c]["recall"]:.0f}%</b>'
+        f'<span>{_e(LABELS[c])} found (recall), {t["per_class"][c]["test_photos"]} photos</span></div>'
+        for c in ORDER if t["per_class"][c]["test_photos"])
+    src = "".join(
+        f'<div class="metric"><b>{100 * v["accuracy"]:.0f}%</b>'
+        f'<span>{_e(_src_name(d, k))}, {v["photos"]} photos</span></div>'
+        for k, v in t.get("per_source", {}).items())
+    return (f'<div class="metrics"><div class="metric"><b>{100 * t["accuracy"]:.0f}%</b>'
+            f'<span>{headline}, {t["photos"]} photos</span></div>{cls}</div>'
+            + (f'<p class="muted" style="margin:4px 0">By dataset:</p><div class="metrics">{src}</div>'
+               if len(t.get("per_source", {})) > 1 else ""))
 
 
 def body() -> str:
@@ -107,61 +143,74 @@ def body() -> str:
     if not d:
         return "<h1>Sample tests</h1><p>No sample results have been published yet.</p>"
     classes = d["model"]["classes"]
-    t = d["test"]
-    order = ["healthy", "rice_blast", "bacterial_leaf_blight"]
-    idx = {c: i for i, c in enumerate(classes)}
-    cm = t["confusion"]
-    cm_rows = "".join(
-        f"<tr><th>{_e(LABELS[a])}</th>" + "".join(
-            f'<td class="n">{cm[idx[a]][idx[b]]}</td>' for b in order) + "</tr>" for a in order)
-    per = "".join(
-        f'<div class="metric"><b>{100 * t["per_class"][c]["recall"]:.0f}%</b>'
-        f'<span>{_e(LABELS[c])} found (recall), {t["per_class"][c]["test_photos"]} test photos</span></div>'
-        for c in order)
-    sp = d["split"]
-    split_rows = "".join(
-        f'<tr><td>{_e(LABELS[c])}</td><td class="n">{sp[c]["photos"]}</td><td class="n">{sp[c]["groups"]}</td>'
-        f'<td class="n">{sp[c]["train"]}</td><td class="n">{sp[c]["val"]}</td><td class="n">{sp[c]["test"]}</td></tr>'
-        for c in order)
+    t, x = d["test"], d.get("cross_dataset")
+    sets = d.get("datasets", {})
     matched = sum(s["correct"] for s in d["samples"])
-    cards = "".join(_card(s, order) for s in d["samples"])
-    ds = d["dataset"]
+    cards = "".join(_card(s, ORDER, d) for s in d["samples"])
+
+    cross = ""
+    if x:
+        trained = ", ".join(_src_name(d, k) for k in x["trained_on"])
+        tested = ", ".join(_src_name(d, k) for k in x["tested_on"])
+        cross = f"""<h2>Test 1: on datasets the model never saw</h2>
+<p>Trained only on {_e(trained)}, then tested on every photo (up to {d.get("cap_per_source_class", "")}
+per class) of {_e(tested)}: other fields, other cameras, other seasons. <b>This is the best
+estimate of how the model does in a new field.</b></p>
+{_metrics(x, d, "correct on photos from unseen datasets")}
+<h3>Confusion matrix</h3>{_confusion(x, classes)}"""
+
+    split_rows = "".join(
+        f'<tr><td>{_e(_src_name(d, src))}</td><td>{_e(LABELS[c])}</td><td class="n">{v["photos"]}</td>'
+        f'<td class="n">{v["groups"]}</td><td class="n">{v["train"]}</td><td class="n">{v["val"]}</td>'
+        f'<td class="n">{v["test"]}</td></tr>'
+        for src, per in d["split"].items() for c in ORDER if c in per for v in [per[c]])
+    refs = "".join(
+        f'<li><b>{_e(v["name"])}</b> ({_e(v["place"])}). {_e(v["note"])} Classes used: '
+        f'{_e(", ".join(f"{a} -> {LABELS[b]}" for a, b in v["classes_used"].items()))}. '
+        f'Licence: {_e(v["licence"])}<br><span class="muted">{_e(v["citation"])} '
+        f'<a href="{_e(v["source"])}">source</a></span></li>' for v in sets.values())
+
     return f"""<p><a href="/">&larr; Project page</a></p>
 <h1>Sample tests on real photos</h1>
-<p class="muted">The scanner's colour-image model, trained and tested on real rice-leaf photos
-from a public dataset. Run on {_e(d["created"])}.</p>
+<p class="muted">The scanner's colour-image model, trained and tested on real rice-leaf field
+photos from {len(sets)} public datasets. Run on {_e(d["created"])}.</p>
 <p class="note"><b>What this is, and what it is not.</b> These are real field photos and the
 model's real answers on photos it never saw during training. It is a <b>stand-in</b> for the
-scanner: the photos come from another camera and another country, only the colour model is
+scanner: the photos come from other cameras and other countries, only the colour model is
 tested (the public photos have no near-infrared image and no biosensor reading), and only
 three of the scanner's six conditions have public photos. Nitrogen deficiency, water deficit and
-heat stress need the research team's own field captures. Labels are the dataset authors', not
+heat stress need the research team's own field captures. Labels are the datasets' authors', not
 re-checked by an agriculturist.</p>
 
-<h2>Test result</h2>
-<div class="metrics"><div class="metric"><b>{100 * t["accuracy"]:.0f}%</b><span>correct on {t["photos"]}
-unseen test photos</span></div>{per}</div>
-<h3>Confusion matrix (rows: dataset label, columns: model output)</h3>
-<div class="wrap"><table><tr><th></th>{''.join(f'<th class="n">{_e(LABELS[b])}</th>' for b in order)}</tr>{cm_rows}</table></div>
+{cross}
 
-<h3>How the test was done</h3>
+<h2>{'Test 2: ' if x else ''}Combined model on its held-out test photos</h2>
+<p>Trained on all {len(sets)} datasets; tested on photos held out from each of them. This is the
+model the scanner uses. It scores higher than Test 1 because its test photos come from the same
+datasets as its training photos.</p>
+{_metrics(t, d, "correct on unseen test photos")}
+<h3>Confusion matrix</h3>{_confusion(t, classes)}
+
+<h3>How the tests were done</h3>
 <ol>
-<li>Photos: {_e(ds["name"])}. {_e(ds["note"])}</li>
 <li>Near-duplicate photos (repeated shots of one leaf) were grouped, and whole groups were split
-70 / 15 / 15 into training, validation and test, so no leaf is in both training and test.</li>
+70 / 15 / 15 into training, validation and test per dataset and class, so no leaf is in both
+training and test. Each dataset and class was capped at {d.get("cap_per_source_class", "")} photos
+so that no single dataset dominates.</li>
 <li>Model: {_e(d["model"]["architecture"])}, {d["model"]["epochs"]} epochs, input
 {_e(d["model"]["input"])}: the same model and training code the scanner uses.</li>
-<li>The 10 samples below were picked by rule (classes in turn, groups in turn), without looking at
-the model's answers: {matched} of 10 match the dataset label.</li>
+<li>The 10 samples below come from the combined model's test photos, picked by rule (classes in
+turn, datasets in turn, groups in turn) without looking at the model's answers: {matched} of 10
+match the dataset label.</li>
 <li>The violet map is VARI, a vegetation index computed from each photo's red, green and blue
 values, drawn on an inferno colour scale. The public photos have no near-infrared band; on the
 scanner the same view comes from the NoIR camera as true NDVI.</li>
 <li>The reading text is generated by fixed rules. The colour measurements describe the photo; they
 are not agronomic thresholds.</li>
 </ol>
-<div class="wrap"><table><tr><th>Class</th><th class="n">Photos</th><th class="n">Groups</th>
+<div class="wrap"><table><tr><th>Dataset</th><th>Class</th><th class="n">Photos</th><th class="n">Groups</th>
 <th class="n">Train</th><th class="n">Validation</th><th class="n">Test</th></tr>{split_rows}</table></div>
-<p class="muted">Dataset: {_e(ds["citation"])} Source: <a href="{_e(ds["source"])}">{_e(ds["source"])}</a>.</p>
+<h3>Datasets</h3><ol>{refs}</ol>
 
 <h2>Samples</h2>
 {cards}

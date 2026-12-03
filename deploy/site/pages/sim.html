@@ -567,8 +567,10 @@ function clearImages() {
 // violet VARI maps. Conditions without public photos keep the drawn leaf.
 const PHOTOS = {};
 const LIVE = { on: true, photo: null, idx: {}, t0: performance.now() };
+let SETS = {};
 fetch("/samples/samples.json").then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
+  SETS = d.datasets || {};
   for (const smp of d.samples) {
     const rgb = new Image(), map = new Image();
     rgb.src = `/samples/sample_${String(smp.n).padStart(2, "0")}_rgb.jpg`;
@@ -613,7 +615,8 @@ function drawPhotoFrame(live) {
   cover(rctx, ph.rgb, dx, dy, z); cover(nctx, ph.map, dx, dy, z);
   stamp(rctx, "CAM0 RGB", live); stamp(nctx, "CAM1 NoIR", live);
   const smp = ph.smp;
-  $("rgbCap").textContent = `RGB camera · real field photo, ${smp.source_file} (Paddy Doctor dataset)`;
+  const ds = SETS[smp.source || "paddy_doctor"];
+  $("rgbCap").textContent = `RGB camera · real field photo, ${smp.source_file} (${ds ? ds.name + ", " + ds.place : "public dataset"})`;
   $("nirCap").textContent = "Vegetation index map (VARI from the photo's colours; the scanner's NoIR camera gives NDVI)" +
     (smp.index && smp.index.vari_mean !== undefined ? ` · mean VARI ${smp.index.vari_mean.toFixed(2)}` : "");
   return true;
