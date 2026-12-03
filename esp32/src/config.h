@@ -77,6 +77,11 @@
 
 // Nitrate (reduction): cathodic sweep, negative pulses.
 // PROVISIONAL: set and confirmed during biosensor integration (methods, 8.4).
+// Literature reference (Shariar & Hinoue 2010, Anal. Sci. 26:1173): DPV of nitrate at a
+// pretreated COPPER working electrode, Ag/AgCl reference, 0.1 M Na2SO4 at pH 2.0,
+// pulse amplitude 50 mV, sampling time 50 ms, scan rate 18 mV/s (ours: 4 mV / 100 ms =
+// 40 mV/s). Nitrate reduction normally needs a copper(-modified) working electrode;
+// check the electrode before relying on these values.
 #define DPV_NO3_START_MV        0.0f
 #define DPV_NO3_END_MV       -800.0f
 #define DPV_NO3_STEP_MV        -4.0f

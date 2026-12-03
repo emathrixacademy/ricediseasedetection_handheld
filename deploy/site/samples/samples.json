@@ -10,8 +10,8 @@
         "blast": "rice_blast",
         "bacterial_leaf_blight": "bacterial_leaf_blight"
       },
-      "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease Classification and Benchmarking. IEEE Dataport. https://dx.doi.org/10.21227/hz4v-af08",
-      "licence": "Not stated on the copy used; confirm on IEEE Dataport.",
+      "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease Classification and Benchmarking. IEEE Dataport, 18 Nov 2022. doi:10.21227/hz4v-af08. Paper: CODS-COMAD 2023, https://doi.org/10.1145/3570991.3570994",
+      "licence": "CC BY 4.0 (stated on the IEEE Dataport page)",
       "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification"
     },
     "sethy_india": {
@@ -48,7 +48,8 @@
         "Potassium(K)": "other_nutrient_deficiency"
       },
       "citation": "Raksarikon W (2021). Nutrient-Deficiency-Symptoms-in-Rice. Kaggle. https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
-      "licence": "Unknown (not stated by the owner); ask the owner before publishing.",
+      "licence": "Unknown (not stated by the owner); permission requested. Used for training and the scores below only; its photos are not shown on this page.",
+      "publish_samples": false,
       "source": "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice"
     }
   },
@@ -414,10 +415,10 @@
       "advice": {
         "title": "Rice blast",
         "actions": [
-          "Avoid excess nitrogen",
-          "Keep the field flooded",
-          "Fungicide if severe: ask agri",
-          "Next season: resistant variety"
+          "Plant a blast-resistant variety",
+          "Avoid too much nitrogen",
+          "Flood the field if possible",
+          "Destroy infected crop residues"
         ],
         "uncertain": false,
         "reviewed": false
@@ -457,10 +458,10 @@
       "advice": {
         "title": "Rice blast",
         "actions": [
-          "Avoid excess nitrogen",
-          "Keep the field flooded",
-          "Fungicide if severe: ask agri",
-          "Next season: resistant variety"
+          "Plant a blast-resistant variety",
+          "Avoid too much nitrogen",
+          "Flood the field if possible",
+          "Destroy infected crop residues"
         ],
         "uncertain": false,
         "reviewed": false
@@ -500,10 +501,10 @@
       "advice": {
         "title": "Bacterial leaf blight",
         "actions": [
-          "Balance fertilizer, add K",
-          "Drain field now and then",
-          "Remove infected stubble",
-          "Next season: resistant variety"
+          "Drain, keep soil just saturated",
+          "Cut back or stop nitrogen",
+          "Plow under infected stubble",
+          "Use clean resistant-variety seed"
         ],
         "uncertain": false,
         "reviewed": false
@@ -511,48 +512,6 @@
     },
     {
       "n": 4,
-      "source": "kaggle_nutrient",
-      "source_file": "untitled-307.jpg",
-      "group": "kaggle_nutrient/nitrogen_deficiency-g0110",
-      "dataset_label": "nitrogen_deficiency",
-      "predicted": "other_nutrient_deficiency",
-      "confidence": 0.9793,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.0,
-        "nitrogen_deficiency": 0.0207,
-        "other_nutrient_deficiency": 0.9793,
-        "rice_blast": 0.0
-      },
-      "correct": false,
-      "colour": {
-        "plant_cover_pct": 94.7,
-        "yellow_brown_pct": 14.5
-      },
-      "index": {
-        "measured_area_pct": 92.4,
-        "vari_mean": 0.179,
-        "vari_spot": 0.075,
-        "spot_xy": [
-          348,
-          104
-        ],
-        "spot_drop": 0.104
-      },
-      "reading": "The model called this nitrogen deficiency leaf another nutrient deficiency (phosphorus or potassium), which is not one of the scanner's conditions: the scanner would show \"Uncertain result\". The plant tissue is partly yellow or brown (14% of plant pixels); the index is fairly even across the plants.",
-      "advice": {
-        "title": "Uncertain result",
-        "actions": [
-          "Do not act on this scan alone",
-          "Scan 2-3 other leaves",
-          "Ask your agriculturist"
-        ],
-        "uncertain": true,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 5,
       "source": "paddy_doctor",
       "source_file": "110187.jpg",
       "group": "paddy_doctor/healthy-g0272",
@@ -585,17 +544,17 @@
       "advice": {
         "title": "No problem found",
         "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
+          "Use good seed of a known variety",
+          "Sync planting after field rest",
+          "Keep 3-5 cm water in the field",
+          "Monitor field regularly"
         ],
         "uncertain": false,
         "reviewed": false
       }
     },
     {
-      "n": 6,
+      "n": 5,
       "source": "paddy_doctor",
       "source_file": "107953.jpg",
       "group": "paddy_doctor/rice_blast-g0315",
@@ -628,17 +587,17 @@
       "advice": {
         "title": "Rice blast",
         "actions": [
-          "Avoid excess nitrogen",
-          "Keep the field flooded",
-          "Fungicide if severe: ask agri",
-          "Next season: resistant variety"
+          "Plant a blast-resistant variety",
+          "Avoid too much nitrogen",
+          "Flood the field if possible",
+          "Destroy infected crop residues"
         ],
         "uncertain": false,
         "reviewed": false
       }
     },
     {
-      "n": 7,
+      "n": 6,
       "source": "sethy_india",
       "source_file": "BACTERAILBLIGHT5_160.jpg",
       "group": "sethy_india/bacterial_leaf_blight-g0086",
@@ -671,59 +630,17 @@
       "advice": {
         "title": "Bacterial leaf blight",
         "actions": [
-          "Balance fertilizer, add K",
-          "Drain field now and then",
-          "Remove infected stubble",
-          "Next season: resistant variety"
+          "Drain, keep soil just saturated",
+          "Cut back or stop nitrogen",
+          "Plow under infected stubble",
+          "Use clean resistant-variety seed"
         ],
         "uncertain": false,
         "reviewed": false
       }
     },
     {
-      "n": 8,
-      "source": "kaggle_nutrient",
-      "source_file": "untitled-344.jpg",
-      "group": "kaggle_nutrient/nitrogen_deficiency-g0117",
-      "dataset_label": "nitrogen_deficiency",
-      "predicted": "nitrogen_deficiency",
-      "confidence": 0.9988,
-      "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.0,
-        "nitrogen_deficiency": 0.9988,
-        "other_nutrient_deficiency": 0.0012,
-        "rice_blast": 0.0
-      },
-      "correct": true,
-      "colour": {
-        "plant_cover_pct": 97.2,
-        "yellow_brown_pct": 40.9
-      },
-      "index": {
-        "measured_area_pct": 92.4,
-        "vari_mean": 0.031,
-        "vari_spot": -0.04,
-        "spot_xy": [
-          162,
-          61
-        ],
-        "spot_drop": 0.07
-      },
-      "reading": "The model called this nitrogen deficiency leaf nitrogen deficiency (correct). That output is switched off on the scanner until it is checked on the scanner's own photos, so the scanner would show \"Uncertain result\". The plant tissue is largely yellow or brown (41% of plant pixels); the index is fairly even across the plants.",
-      "advice": {
-        "title": "Uncertain result",
-        "actions": [
-          "Do not act on this scan alone",
-          "Scan 2-3 other leaves",
-          "Ask your agriculturist"
-        ],
-        "uncertain": true,
-        "reviewed": false
-      }
-    },
-    {
-      "n": 9,
+      "n": 7,
       "source": "bangladesh",
       "source_file": "HL_312.jpg",
       "group": "bangladesh/healthy-g0045",
@@ -756,17 +673,17 @@
       "advice": {
         "title": "No problem found",
         "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
+          "Use good seed of a known variety",
+          "Sync planting after field rest",
+          "Keep 3-5 cm water in the field",
+          "Monitor field regularly"
         ],
         "uncertain": false,
         "reviewed": false
       }
     },
     {
-      "n": 10,
+      "n": 8,
       "source": "sethy_india",
       "source_file": "BLAST5_033.jpg",
       "group": "sethy_india/rice_blast-g0105",
@@ -799,17 +716,17 @@
       "advice": {
         "title": "Rice blast",
         "actions": [
-          "Avoid excess nitrogen",
-          "Keep the field flooded",
-          "Fungicide if severe: ask agri",
-          "Next season: resistant variety"
+          "Plant a blast-resistant variety",
+          "Avoid too much nitrogen",
+          "Flood the field if possible",
+          "Destroy infected crop residues"
         ],
         "uncertain": false,
         "reviewed": false
       }
     },
     {
-      "n": 11,
+      "n": 9,
       "source": "paddy_doctor",
       "source_file": "103487.jpg",
       "group": "paddy_doctor/bacterial_leaf_blight-g0192",
@@ -842,10 +759,96 @@
       "advice": {
         "title": "Bacterial leaf blight",
         "actions": [
-          "Balance fertilizer, add K",
-          "Drain field now and then",
-          "Remove infected stubble",
-          "Next season: resistant variety"
+          "Drain, keep soil just saturated",
+          "Cut back or stop nitrogen",
+          "Plow under infected stubble",
+          "Use clean resistant-variety seed"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 10,
+      "source": "paddy_doctor",
+      "source_file": "107182.jpg",
+      "group": "paddy_doctor/healthy-g0274",
+      "dataset_label": "healthy",
+      "predicted": "healthy",
+      "confidence": 0.9984,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0001,
+        "healthy": 0.9984,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.0015
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 90.2,
+        "yellow_brown_pct": 0.3
+      },
+      "index": {
+        "measured_area_pct": 85.9,
+        "vari_mean": 0.229,
+        "vari_spot": -0.034,
+        "spot_xy": [
+          94,
+          314
+        ],
+        "spot_drop": 0.263
+      },
+      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (0% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "No problem found",
+        "actions": [
+          "Use good seed of a known variety",
+          "Sync planting after field rest",
+          "Keep 3-5 cm water in the field",
+          "Monitor field regularly"
+        ],
+        "uncertain": false,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 11,
+      "source": "bangladesh",
+      "source_file": "RB_264.jpg",
+      "group": "bangladesh/rice_blast-g0027",
+      "dataset_label": "rice_blast",
+      "predicted": "rice_blast",
+      "confidence": 0.9995,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0,
+        "healthy": 0.0005,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.9995
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 20.3,
+        "yellow_brown_pct": 15.1
+      },
+      "index": {
+        "measured_area_pct": 23.1,
+        "vari_mean": 0.03,
+        "vari_spot": -0.251,
+        "spot_xy": [
+          178,
+          367
+        ],
+        "spot_drop": 0.281
+      },
+      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is partly yellow or brown (15% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "advice": {
+        "title": "Rice blast",
+        "actions": [
+          "Plant a blast-resistant variety",
+          "Avoid too much nitrogen",
+          "Flood the field if possible",
+          "Destroy infected crop residues"
         ],
         "uncertain": false,
         "reviewed": false
@@ -853,43 +856,44 @@
     },
     {
       "n": 12,
-      "source": "kaggle_nutrient",
-      "source_file": "untitled-168.jpg",
-      "group": "kaggle_nutrient/nitrogen_deficiency-g0124",
-      "dataset_label": "nitrogen_deficiency",
-      "predicted": "other_nutrient_deficiency",
-      "confidence": 0.5864,
+      "source": "sethy_india",
+      "source_file": "BACTERIALBLIGHT2_058.jpg",
+      "group": "sethy_india/bacterial_leaf_blight-g0103",
+      "dataset_label": "bacterial_leaf_blight",
+      "predicted": "bacterial_leaf_blight",
+      "confidence": 1.0,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0003,
+        "bacterial_leaf_blight": 1.0,
         "healthy": 0.0,
-        "nitrogen_deficiency": 0.4131,
-        "other_nutrient_deficiency": 0.5864,
-        "rice_blast": 0.0001
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.0
       },
-      "correct": false,
+      "correct": true,
       "colour": {
-        "plant_cover_pct": 95.1,
-        "yellow_brown_pct": 8.6
+        "plant_cover_pct": 99.4,
+        "yellow_brown_pct": 1.2
       },
       "index": {
-        "measured_area_pct": 89.9,
-        "vari_mean": 0.209,
-        "vari_spot": -0.119,
+        "measured_area_pct": 92.3,
+        "vari_mean": 0.192,
+        "vari_spot": -0.096,
         "spot_xy": [
-          199,
-          454
+          132,
+          40
         ],
-        "spot_drop": 0.328
+        "spot_drop": 0.287
       },
-      "reading": "The model called this nitrogen deficiency leaf another nutrient deficiency (phosphorus or potassium), which is not one of the scanner's conditions: the scanner would show \"Uncertain result\". The plant tissue is mostly green (9% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this bacterial leaf blight leaf and was sure. The plant tissue is mostly green (1% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
-        "title": "Uncertain result",
+        "title": "Bacterial leaf blight",
         "actions": [
-          "Do not act on this scan alone",
-          "Scan 2-3 other leaves",
-          "Ask your agriculturist"
+          "Drain, keep soil just saturated",
+          "Cut back or stop nitrogen",
+          "Plow under infected stubble",
+          "Use clean resistant-variety seed"
         ],
-        "uncertain": true,
+        "uncertain": false,
         "reviewed": false
       }
     }

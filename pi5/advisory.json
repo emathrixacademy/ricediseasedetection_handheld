@@ -1,8 +1,8 @@
 {
-  "version": "draft-2026-11-20",
+  "version": "draft-2026-12-04-philrice",
   "reviewed": false,
   "reviewed_by": null,
-  "note": "DRAFT for the research team: general practice from the IRRI Rice Knowledge Bank and the PhilRice PalayCheck System. Replace with the team's cited, agronomist-reviewed recommendations, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches.",
+  "note": "DRAFT for the research team, taken from PhilRice publications (PalayCheck System 2022 Revised Edition; Diseases of the rice plant in the Philippines flash cards; PhilRice news pages). The IRRI Rice Knowledge Bank did not load when collected. Check each line against its source page, have an agronomist review it, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches.",
   "min_confidence": 0.5,
   "uncertain": {
     "title": "Uncertain result",
@@ -17,62 +17,62 @@
     "healthy": {
       "title": "No problem found",
       "actions": [
-        {"screen": "Keep scanning weekly", "detail": "Monitor the field regularly; early detection makes any later problem easier to manage."},
-        {"screen": "Follow your fertilizer plan", "detail": "Apply nutrients as recommended for your area and season (PalayCheck key check on nutrient management)."},
-        {"screen": "Keep proper water level", "detail": "Maintain the recommended water depth, or use alternate wetting and drying (AWD) where advised."},
-        {"screen": "Re-scan if symptoms appear", "detail": "Scan again if lesions, streaks, yellowing or leaf rolling appear."}
+        {"screen": "Use good seed of a known variety", "detail": "Plant high-quality seed of a variety recommended for your area.", "source": "PalayCheck System 2022 Revised Edition, Key Check 1, p.13"},
+        {"screen": "Sync planting after field rest", "detail": "Plant at the same time as nearby farms after a rest period of about 30 days.", "source": "PalayCheck System 2022 Revised Edition, Key Check 3, p.21 and p.50"},
+        {"screen": "Keep 3-5 cm water in the field", "detail": "Keep 3-5 cm of water at each irrigation from early tillering until 1-2 weeks before harvest.", "source": "PalayCheck System 2022 Revised Edition, p.44"},
+        {"screen": "Monitor field regularly", "detail": "Check the field regularly for pests and diseases, and protect beneficial organisms.", "source": "PalayCheck System 2022 Revised Edition, p.50"}
       ],
-      "sources": ["PhilRice PalayCheck System", "IRRI Rice Knowledge Bank"]
+      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
     },
     "rice_blast": {
       "title": "Rice blast",
       "actions": [
-        {"screen": "Avoid excess nitrogen", "detail": "High nitrogen favours blast. Do not top-dress extra nitrogen while the disease is active; split future applications."},
-        {"screen": "Keep the field flooded", "detail": "Blast is more severe under drought or aerobic conditions; keep a continuous shallow flood."},
-        {"screen": "Fungicide if severe: ask agri", "detail": "If blast spreads at booting to heading, a registered fungicide may be needed; follow the label and your agriculturist's advice."},
-        {"screen": "Next season: resistant variety", "detail": "Plant blast-resistant varieties and remove infected stubble and weed hosts after harvest."}
+        {"screen": "Plant a blast-resistant variety", "detail": "Use a variety resistant to blast."},
+        {"screen": "Avoid too much nitrogen", "detail": "Avoid high nitrogen rates, which favour blast."},
+        {"screen": "Flood the field if possible", "detail": "When symptoms appear, flood the field if you can to reduce severity."},
+        {"screen": "Destroy infected crop residues", "detail": "Destroy infected residues and avoid field work while plants are wet."}
       ],
-      "sources": ["IRRI Rice Knowledge Bank: Blast (leaf and collar)", "PhilRice Rice Doctor"]
+      "sources": ["PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf"]
     },
     "bacterial_leaf_blight": {
       "title": "Bacterial leaf blight",
       "actions": [
-        {"screen": "Balance fertilizer, add K", "detail": "Avoid excess nitrogen; apply balanced NPK with adequate potassium."},
-        {"screen": "Drain field now and then", "detail": "Draining the field intermittently, except at flowering, reduces spread; avoid flooding from infected fields."},
-        {"screen": "Remove infected stubble", "detail": "Plough under or remove infected stubble, ratoons and weed hosts; keep levees and canals clean."},
-        {"screen": "Next season: resistant variety", "detail": "There is no effective chemical cure. Use clean seed and resistant varieties, and do not clip seedlings at transplanting."}
+        {"screen": "Drain, keep soil just saturated", "detail": "Drain the field and keep the soil only saturated to lower humidity."},
+        {"screen": "Cut back or stop nitrogen", "detail": "Apply minimal nitrogen or stop further nitrogen once symptoms appear."},
+        {"screen": "Plow under infected stubble", "detail": "After harvest, plow under infected stubble and let the field dry."},
+        {"screen": "Use clean resistant-variety seed", "detail": "Use clean seed of a resistant variety and remove weeds that host the bacteria."}
       ],
-      "sources": ["IRRI Rice Knowledge Bank: Bacterial blight", "PhilRice Rice Doctor"]
+      "sources": ["PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf",
+                  "PhilRice. Farmers learn to contain rice diseases. https://www.philrice.gov.ph/farmers-learn-to-contain-rice-diseases/"]
     },
     "nitrogen_deficiency": {
       "title": "Nitrogen deficiency",
       "actions": [
-        {"screen": "Top-dress nitrogen (urea)", "detail": "Apply nitrogen fertilizer; base the rate on a soil test or the recommendation for your area."},
-        {"screen": "Use the Leaf Color Chart", "detail": "Use the Leaf Color Chart (LCC) to decide when and how much nitrogen to apply."},
-        {"screen": "Split applications", "detail": "Split nitrogen into several applications (e.g. early tillering and panicle initiation) to reduce losses."},
-        {"screen": "Apply on moist soil", "detail": "Apply when the soil is moist or water is shallow, then keep the field flooded to reduce nitrogen loss."}
+        {"screen": "Check leaves with LCC weekly", "detail": "Check the leaves with a Leaf Color Chart every 7 days from 14 DAT (or 21 DAS) until early flowering.", "source": "PalayCheck 2022, pp.35-36"},
+        {"screen": "Add N if 6/10 leaves below LCC 4", "detail": "Apply nitrogen if 6 of 10 leaves read below 4 (transplanted) or below 3 (direct wet-seeded).", "source": "PalayCheck 2022, pp.35-36"},
+        {"screen": "Apply N after 3PM in 2-5cm water", "detail": "Topdress into 2-5 cm of standing water during cooler hours, especially after 3:00 PM, to reduce nitrogen loss.", "source": "PalayCheck 2022, p.41"},
+        {"screen": "Avoid excess N at PI/flowering", "detail": "Too much nitrogen at panicle initiation and flowering raises lodging and pest risk and leaves more unfilled grains.", "source": "PalayCheck 2022, p.35"}
       ],
-      "sources": ["IRRI Rice Knowledge Bank: Nitrogen deficiency", "PhilRice: Leaf Color Chart"]
+      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
     },
     "water_deficit": {
       "title": "Water deficit",
       "actions": [
-        {"screen": "Irrigate now", "detail": "Restore a shallow flood as soon as possible; rice is most sensitive from panicle initiation to flowering."},
-        {"screen": "Check levees and leaks", "detail": "Repair levees and seal leaks so the field holds water."},
-        {"screen": "AWD: re-flood at 15 cm", "detail": "If practising alternate wetting and drying, re-flood when the water level is 15 cm below the soil surface, and keep flooded at flowering."},
-        {"screen": "Next season: tolerant variety", "detail": "In drought-prone fields plant drought-tolerant varieties and plan planting to the water supply."}
+        {"screen": "Check for leaf roll, dry tips", "detail": "Leaf rolling, dry leaf tips, stunting and fewer tillers after soil cracks for over 3 days mean drought stress.", "source": "PalayCheck 2022, p.44"},
+        {"screen": "Irrigate to keep 3-5 cm water", "detail": "Restore a 3-5 cm water level at each irrigation.", "source": "PalayCheck 2022, p.44"},
+        {"screen": "Keep 5-7 cm water at flowering", "detail": "Keep 5-7 cm of water in the field during flowering.", "source": "PalayCheck 2022, p.44"},
+        {"screen": "If water is short, use AWD", "detail": "When water is scarce, use controlled irrigation with Alternate Wetting and Drying and an observation well.", "source": "PalayCheck 2022, p.45"}
       ],
-      "sources": ["IRRI Rice Knowledge Bank: Water management (AWD)", "PhilRice PalayCheck System"]
+      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
     },
     "heat_stress": {
       "title": "Heat stress",
       "actions": [
-        {"screen": "Keep standing water", "detail": "A standing water layer cools the crop, especially at flowering."},
-        {"screen": "Avoid drought stress", "detail": "Do not let the field dry while temperatures are high; drought and heat together are worse."},
-        {"screen": "Next season: shift planting", "detail": "Adjust the planting date so flowering avoids the hottest weeks of the season."},
-        {"screen": "Use heat-tolerant variety", "detail": "Plant heat-tolerant varieties recommended for your area."}
+        {"screen": "Test heat-tolerant varieties", "detail": "Test how heat-tolerant rice varieties perform on your own farm."},
+        {"screen": "Use NSIC Rc 600/602 in hot areas", "detail": "In high-temperature areas, plant NSIC Rc 600 or NSIC Rc 602."},
+        {"screen": "Ask PhilRice for Rc 600/602 seed", "detail": "Contact PhilRice to get NSIC Rc 600 or 602 seed for testing."}
       ],
-      "sources": ["IRRI Rice Knowledge Bank: Heat stress", "PhilRice"]
+      "sources": ["PhilRice. DA-PhilRice urges farmers to test heat-tolerant rice varieties. https://www.philrice.gov.ph/da-philrice-urges-farmers-to-test-heat-tolerant-rice-varieties/"]
     }
   }
 }

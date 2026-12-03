@@ -74,9 +74,10 @@ SOURCES = {
                          "bacterial_leaf_blight": "bacterial_leaf_blight"},
         "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). "
                     "Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease "
-                    "Classification and Benchmarking. IEEE Dataport. "
-                    "https://dx.doi.org/10.21227/hz4v-af08",
-        "licence": "Not stated on the copy used; confirm on IEEE Dataport.",
+                    "Classification and Benchmarking. IEEE Dataport, 18 Nov 2022. "
+                    "doi:10.21227/hz4v-af08. Paper: CODS-COMAD 2023, "
+                    "https://doi.org/10.1145/3570991.3570994",
+        "licence": "CC BY 4.0 (stated on the IEEE Dataport page)",
         "source": "https://huggingface.co/datasets/Project-AgML/paddy_disease_classification",
     },
     "sethy_india": {
@@ -116,7 +117,9 @@ SOURCES = {
                          "Potassium(K)": "other_nutrient_deficiency"},
         "citation": "Raksarikon W (2021). Nutrient-Deficiency-Symptoms-in-Rice. Kaggle. "
                     "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
-        "licence": "Unknown (not stated by the owner); ask the owner before publishing.",
+        "licence": "Unknown (not stated by the owner); permission requested. Used for training "
+                   "and the scores below only; its photos are not shown on this page.",
+        "publish_samples": False,
         "source": "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
     },
 }
@@ -487,6 +490,8 @@ def choose_samples(test_items, count):
 
     Looks only at file names, groups and sources, never at the model's answer.
     """
+    # Photos are only published from datasets whose licence allows it.
+    test_items = [it for it in test_items if SOURCES[it[3]].get("publish_samples", True)]
     queues = {}
     for c in range(len(CLASSES)):
         per_source = {}
