@@ -52,8 +52,10 @@ class DecisionFusion:
         if total == 0:
             fused = np.full(len(self.classes), 1.0 / len(self.classes))
         else:
+            # Not renormalised again: if a model put probability on outputs
+            # that are not scanner classes, that share stays out and the
+            # confidence drops (towards "Uncertain result").
             fused = combined / total
-            fused = fused / fused.sum()
         idx = int(np.argmax(fused))
 
         return {

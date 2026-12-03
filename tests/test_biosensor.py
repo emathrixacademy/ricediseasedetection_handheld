@@ -101,12 +101,26 @@ def test_alphabetical_model_outputs_are_remapped():
     assert list(probs) == list(CLASSES)
 
 
-def test_unknown_model_classes_are_dropped():
+def test_unknown_model_classes_are_dropped_not_respread():
     names = ["brown_spot", "healthy", "rice_blast"]
     probs = probs_in_config_order([0.0, 1.0, 2.0], names)
     assert set(probs) == set(CLASSES)
-    assert sum(probs.values()) == pytest.approx(1.0)
     assert probs["heat_stress"] == 0.0
+    # brown_spot's share is not handed to the scanner classes.
+    e = np.exp([0.0, 1.0, 2.0])
+    assert sum(probs.values()) == pytest.approx((e[1] + e[2]) / e.sum())
+
+
+def test_other_deficiency_lowers_confidence():
+    """A leaf the model calls "other nutrient deficiency" must not come out as a
+    confident nitrogen deficiency: the scanner shows Uncertain result instead."""
+    from pi5.ai.fusion import DecisionFusion
+
+    names = ["bacterial_leaf_blight", "healthy", "nitrogen_deficiency",
+             "other_nutrient_deficiency", "rice_blast"]
+    probs = probs_in_config_order([-3.0, -3.0, 0.5, 3.0, -3.0], names)
+    fused = DecisionFusion().fuse({"probs": probs}, None)
+    assert fused["final_confidence"] < 0.5
 
 
 # -- pipeline + database -------------------------------------------------------
@@ -154,3 +168,17 @@ def test_scan_writes_every_table(tmp_path, monkeypatch):
         fused_row = s.query(db_pkg.FusedDiagnosis).one()
         assert fused_row.mock is True
         assert fused_row.recommendation and fused_row.recommendation["actions"]
+
+
+def test_disabled_class_is_not_diagnosed():
+    """Nitrogen deficiency stays switched off until checked on scanner captures."""
+    from pi5.ai.fusion import DecisionFusion
+
+    names = ["bacterial_leaf_blight", "healthy", "nitrogen_deficiency",
+             "other_nutrient_deficiency", "rice_blast"]
+    logits = [-3.0, -3.0, 4.0, -3.0, -3.0]          # the model is sure it is nitrogen
+    off = probs_in_config_order(logits, names, disabled=["nitrogen_deficiency"])
+    assert off["nitrogen_deficiency"] == 0.0
+    assert DecisionFusion().fuse({"probs": off}, None)["final_confidence"] < 0.5
+    on = probs_in_config_order(logits, names, disabled=[])
+    assert max(on, key=on.get) == "nitrogen_deficiency"

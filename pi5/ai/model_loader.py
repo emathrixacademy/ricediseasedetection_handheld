@@ -48,9 +48,9 @@ except ImportError:  # pragma: no cover
     _HAS_ONNX = False
 
 try:
-    from config import CLASSES, NUM_CLASSES
+    from config import CLASSES, DISABLED_MODEL_CLASSES, NUM_CLASSES
 except ImportError:  # pragma: no cover
-    from pi5.config import CLASSES, NUM_CLASSES
+    from pi5.config import CLASSES, DISABLED_MODEL_CLASSES, NUM_CLASSES
 
 
 def resolve_model_path(explicit, candidates):
@@ -222,20 +222,23 @@ def load_model(path, num_classes=NUM_CLASSES):
     return _mock_wrapper(num_classes)
 
 
-def probs_in_config_order(logits, model_names, classes=CLASSES):
+def probs_in_config_order(logits, model_names, classes=CLASSES, disabled=None):
     """Softmax the logits and return ``{class: prob}`` for ``classes``.
 
-    Outputs the model was not trained on are dropped; config classes the
-    model does not know get probability 0. The result is renormalised.
+    Config classes the model does not know get probability 0. Outputs that
+    are not scanner classes (e.g. "other_nutrient_deficiency", trained so the
+    model learns the nitrogen symptom rather than the photo setting) are
+    dropped WITHOUT renormalising: their share stays missing, so it lowers
+    the confidence instead of being handed to a scanner class. A phosphorus-
+    deficient leaf must not come out as confidently nitrogen-deficient.
     """
     z = np.asarray(logits, dtype=np.float64).ravel()
     e = np.exp(z - z.max())
     p = e / e.sum()
     by_name = dict(zip(model_names, p))
-    out = np.array([by_name.get(c, 0.0) for c in classes])
-    total = out.sum()
-    out = out / total if total > 0 else np.full(len(classes), 1.0 / len(classes))
-    return {c: float(v) for c, v in zip(classes, out)}
+    off = set(DISABLED_MODEL_CLASSES if disabled is None else disabled)
+    # Disabled outputs are handled like non-scanner outputs: their share stays missing.
+    return {c: (0.0 if c in off else float(by_name.get(c, 0.0))) for c in classes}
 
 
 if __name__ == "__main__":

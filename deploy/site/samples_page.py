@@ -15,6 +15,8 @@ HERE = Path(__file__).resolve().parent
 SAMPLES_DIR = HERE / "samples"
 SAMPLE_FILE = re.compile(r"^(sample_\d{2}_(rgb\.jpg|index\.png)|samples\.json)$")
 LABELS = {"healthy": "Healthy", "rice_blast": "Rice blast",
+          "nitrogen_deficiency": "Nitrogen deficiency",
+          "other_nutrient_deficiency": "Other deficiency (P/K, not shown by the scanner)",
           "bacterial_leaf_blight": "Bacterial leaf blight"}
 
 SAMPLES_CSS = """
@@ -88,7 +90,7 @@ def _card(s: dict, classes: list[str], d: dict) -> str:
 <h2>Sample {n} <span class="badge">{'Matches the dataset label' if ok else 'Does not match'}</span></h2>
 <div class="pics">
 <figure style="margin:0"><img src="/samples/sample_{n:02d}_rgb.jpg" alt="Rice leaf photo, sample {n}" loading="lazy">
-<figcaption>Photo: {_e(src)}, field</figcaption></figure>
+<figcaption>Photo: {_e(src)}</figcaption></figure>
 <figure style="margin:0"><img src="/samples/sample_{n:02d}_index.png" alt="Vegetation index map, sample {n}" loading="lazy">
 <figcaption>Vegetation index (VARI) from the photo's colours: yellow = green and vigorous, violet =
 discoloured; white outline = plant area measured, green + = most discoloured spot (5 &times; 5 pixel
@@ -108,7 +110,8 @@ average). The scanner's NoIR camera gives true NDVI.</figcaption></figure>
 </article>"""
 
 
-ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight"]
+ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight", "nitrogen_deficiency",
+         "other_nutrient_deficiency"]
 
 
 def _confusion(t: dict, classes: list[str]) -> str:
@@ -157,7 +160,41 @@ def body() -> str:
 per class) of {_e(tested)}: other fields, other cameras, other seasons. <b>This is the best
 estimate of how the model does in a new field.</b></p>
 {_metrics(x, d, "correct on photos from unseen datasets")}
-<h3>Confusion matrix</h3>{_confusion(x, classes)}"""
+<h3>Confusion matrix</h3>{_confusion(x, classes)}
+<p>Read the matrix row by row. When the only nitrogen-deficiency photos come from a single
+experiment, the model learns "a photo from an unfamiliar camera is a nutrient deficiency": it
+called almost every healthy leaf from the unseen datasets nitrogen deficiency. The scanner's own
+camera is unfamiliar too, which is why that output is switched off on the scanner (below).</p>"""
+
+    off = d.get("disabled_on_scanner") or []
+    disabled = ""
+    if off:
+        disabled = ('<p class="note"><b>Switched off on the scanner: '
+                    + _e(", ".join(LABELS.get(c, c) for c in off))
+                    + '.</b> The model can output it, but the scanner treats that output as "not '
+                    'one of my conditions": it lowers the confidence and leads to "Uncertain result", '
+                    'never to a fertilizer recommendation. It will be switched on after it is checked '
+                    'on the scanner\'s own labelled photos of nitrogen-deficient plants. The sample cards '
+                    'below show what the scanner would do.</p>')
+    sc = d.get("shortcut_check") or {}
+    shortcut = ""
+    if sc:
+        rows = "".join(
+            f'<tr><td>{_e(v["label"])}</td><td class="n">{v["photos"]}</td>'
+            f'<td class="n"><b>{v["called_nitrogen_pct"]:.0f}%</b></td><td>'
+            + ", ".join(f'{_e(LABELS.get(c, c))} {n}' for c, n in v["predicted"].items() if n)
+            + "</td></tr>" for v in sc.values())
+        shortcut = f"""<h2>Shortcut check: nitrogen deficiency</h2>
+<p>All nitrogen-deficiency photos come from one experiment, so a model could learn "photos that
+look like this experiment" instead of the yellowing itself. A first model did exactly that: it
+called 98% of the phosphorus-deficient and 88% of the potassium-deficient photos from the same
+experiment "nitrogen deficiency". The model below is trained on those phosphorus- and
+potassium-deficient photos as a separate class that the scanner never shows, so it has to tell the
+nitrogen symptom apart within the same setting. The check uses phosphorus- and potassium-deficient
+photos it never saw. On the scanner, probability given to that extra class counts as "not one of
+my conditions" and lowers the confidence.</p>
+<div class="wrap"><table><tr><th>Photos from the same experiment</th><th class="n">Photos</th>
+<th class="n">Called nitrogen deficiency</th><th>All model outputs</th></tr>{rows}</table></div>"""
 
     split_rows = "".join(
         f'<tr><td>{_e(_src_name(d, src))}</td><td>{_e(LABELS[c])}</td><td class="n">{v["photos"]}</td>'
@@ -178,8 +215,8 @@ photos from {len(sets)} public datasets. Run on {_e(d["created"])}.</p>
 model's real answers on photos it never saw during training. It is a <b>stand-in</b> for the
 scanner: the photos come from other cameras and other countries, only the colour model is
 tested (the public photos have no near-infrared image and no biosensor reading), and only
-three of the scanner's six conditions have public photos. Nitrogen deficiency, water deficit and
-heat stress need the research team's own field captures. Labels are the datasets' authors', not
+four of the scanner's six conditions have public photos. Water deficit and heat stress need the
+research team's own captures. Labels are the datasets' authors', not
 re-checked by an agriculturist.</p>
 
 {cross}
@@ -191,6 +228,9 @@ datasets as its training photos.</p>
 {_metrics(t, d, "correct on unseen test photos")}
 <h3>Confusion matrix</h3>{_confusion(t, classes)}
 
+{shortcut}
+{disabled}
+
 <h3>How the tests were done</h3>
 <ol>
 <li>Near-duplicate photos (repeated shots of one leaf) were grouped, and whole groups were split
@@ -199,8 +239,8 @@ training and test. Each dataset and class was capped at {d.get("cap_per_source_c
 so that no single dataset dominates.</li>
 <li>Model: {_e(d["model"]["architecture"])}, {d["model"]["epochs"]} epochs, input
 {_e(d["model"]["input"])}: the same model and training code the scanner uses.</li>
-<li>The 10 samples below come from the combined model's test photos, picked by rule (classes in
-turn, datasets in turn, groups in turn) without looking at the model's answers: {matched} of 10
+<li>The {len(d["samples"])} samples below come from the combined model's test photos, picked by rule (classes in
+turn, datasets in turn, groups in turn) without looking at the model's answers: {matched} of {len(d["samples"])}
 match the dataset label.</li>
 <li>The violet map is VARI, a vegetation index computed from each photo's red, green and blue
 values, drawn on an inferno colour scale. The public photos have no near-infrared band; on the

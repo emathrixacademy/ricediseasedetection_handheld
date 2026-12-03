@@ -13,6 +13,15 @@ CLASSES = [
 ]
 NUM_CLASSES = len(CLASSES)
 
+# Model outputs the scanner does not trust yet: their probability is treated as
+# "not one of my conditions" (it lowers the confidence, leading to "Uncertain
+# result") instead of producing a diagnosis. Nitrogen deficiency is trained on a
+# single public experiment; on photos from other cameras the model called almost
+# everything nitrogen deficiency (see the website's Sample tests). Remove it from
+# this list only after checking it on the scanner's own labelled captures.
+DISABLED_MODEL_CLASSES = [c for c in os.getenv(
+    "DISABLED_MODEL_CLASSES", "nitrogen_deficiency").split(",") if c]
+
 # Late-fusion default weights (should sum to ~1.0)
 FUSION_WEIGHTS = {
     "rgb": 0.5,

@@ -37,6 +37,19 @@
       "citation": "Hasan A, Layes TA, Afridi AS, Rifat SH, Nur FN, Moon NN (2025). A comprehensive dataset of rice leaf images for disease detection using machine learning. Data in Brief 111977. Data: Mendeley Data, doi:10.17632/vwv3nry3wr.1",
       "licence": "CC BY 4.0",
       "source": "https://huggingface.co/datasets/Project-AgML/rice_disease_classification_bangladesh"
+    },
+    "kaggle_nutrient": {
+      "name": "Nutrient Deficiency Symptoms in Rice",
+      "place": "pot experiment, location not stated",
+      "note": "Rice grown without nitrogen (phosphorus and potassium still given); single leaves photographed lengthwise, used as the centre square of each leaf; one experiment, one setting. Its phosphorus- and potassium-deficient photos are trained as a separate class the scanner never shows, so the model must learn the nitrogen symptom rather than the setting.",
+      "classes_used": {
+        "Nitrogen(N)": "nitrogen_deficiency",
+        "Phosphorus(P)": "other_nutrient_deficiency",
+        "Potassium(K)": "other_nutrient_deficiency"
+      },
+      "citation": "Raksarikon W (2021). Nutrient-Deficiency-Symptoms-in-Rice. Kaggle. https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
+      "licence": "Unknown (not stated by the owner); ask the owner before publishing.",
+      "source": "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice"
     }
   },
   "split": {
@@ -94,6 +107,22 @@
         "val": 33,
         "test": 32
       }
+    },
+    "kaggle_nutrient": {
+      "nitrogen_deficiency": {
+        "photos": 440,
+        "groups": 217,
+        "train": 308,
+        "val": 66,
+        "test": 66
+      },
+      "other_nutrient_deficiency": {
+        "photos": 716,
+        "groups": 458,
+        "train": 500,
+        "val": 108,
+        "test": 108
+      }
     }
   },
   "cap_per_source_class": 800,
@@ -102,55 +131,91 @@
     "classes": [
       "bacterial_leaf_blight",
       "healthy",
+      "nitrogen_deficiency",
+      "other_nutrient_deficiency",
       "rice_blast"
     ],
     "epochs": 6,
     "input": "RGB 224 x 224"
   },
   "test": {
-    "accuracy": 0.9697,
-    "photos": 627,
+    "accuracy": 0.965,
+    "photos": 801,
     "confusion": [
       [
-        188,
+        189,
         1,
-        3
+        0,
+        0,
+        2
+      ],
+      [
+        1,
+        152,
+        0,
+        0,
+        10
       ],
       [
         0,
-        156,
-        7
+        0,
+        64,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        3,
+        105,
+        0
       ],
       [
         2,
-        6,
-        264
+        7,
+        0,
+        0,
+        263
       ]
     ],
     "per_class": {
       "bacterial_leaf_blight": {
-        "recall": 0.979,
-        "precision": 0.989,
+        "recall": 0.984,
+        "precision": 0.984,
         "test_photos": 192
       },
       "healthy": {
-        "recall": 0.957,
-        "precision": 0.957,
+        "recall": 0.933,
+        "precision": 0.95,
         "test_photos": 163
       },
+      "nitrogen_deficiency": {
+        "recall": 0.97,
+        "precision": 0.955,
+        "test_photos": 66
+      },
+      "other_nutrient_deficiency": {
+        "recall": 0.972,
+        "precision": 0.981,
+        "test_photos": 108
+      },
       "rice_blast": {
-        "recall": 0.971,
-        "precision": 0.964,
+        "recall": 0.967,
+        "precision": 0.956,
         "test_photos": 272
       }
     },
     "per_source": {
       "bangladesh": {
-        "accuracy": 0.893,
+        "accuracy": 0.867,
         "photos": 75
       },
+      "kaggle_nutrient": {
+        "accuracy": 0.971,
+        "photos": 174
+      },
       "paddy_doctor": {
-        "accuracy": 0.965,
+        "accuracy": 0.958,
         "photos": 312
       },
       "sethy_india": {
@@ -161,7 +226,8 @@
   },
   "cross_dataset": {
     "trained_on": [
-      "paddy_doctor"
+      "paddy_doctor",
+      "kaggle_nutrient"
     ],
     "tested_on": [
       "sethy_india",
@@ -200,55 +266,118 @@
           "val": 120,
           "test": 120
         }
+      },
+      "kaggle_nutrient": {
+        "nitrogen_deficiency": {
+          "photos": 440,
+          "groups": 217,
+          "train": 308,
+          "val": 66,
+          "test": 66
+        },
+        "other_nutrient_deficiency": {
+          "photos": 716,
+          "groups": 458,
+          "train": 500,
+          "val": 108,
+          "test": 108
+        }
       }
     },
-    "accuracy": 0.5024,
+    "accuracy": 0.1082,
     "photos": 2486,
     "confusion": [
       [
-        30,
-        30,
-        545
+        37,
+        2,
+        4,
+        185,
+        377
       ],
       [
         0,
-        596,
-        5
+        0,
+        597,
+        4,
+        0
       ],
       [
-        13,
-        644,
-        623
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        14,
+        662,
+        370,
+        232
       ]
     ],
     "per_class": {
       "bacterial_leaf_blight": {
-        "recall": 0.05,
-        "precision": 0.698,
+        "recall": 0.061,
+        "precision": 0.949,
         "test_photos": 605
       },
       "healthy": {
-        "recall": 0.992,
-        "precision": 0.469,
+        "recall": 0.0,
+        "precision": 0.0,
         "test_photos": 601
       },
+      "nitrogen_deficiency": {
+        "recall": 0.0,
+        "precision": 0.0,
+        "test_photos": 0
+      },
+      "other_nutrient_deficiency": {
+        "recall": 0.0,
+        "precision": 0.0,
+        "test_photos": 0
+      },
       "rice_blast": {
-        "recall": 0.487,
-        "precision": 0.531,
+        "recall": 0.181,
+        "precision": 0.381,
         "test_photos": 1280
       }
     },
     "per_source": {
       "bangladesh": {
-        "accuracy": 0.545,
+        "accuracy": 0.0,
         "photos": 1281
       },
       "sethy_india": {
-        "accuracy": 0.457,
+        "accuracy": 0.223,
         "photos": 1205
       }
     }
   },
+  "shortcut_check": {
+    "held_out_pk": {
+      "label": "Phosphorus- or potassium-deficient (held out)",
+      "photos": 108,
+      "predicted": {
+        "bacterial_leaf_blight": 0,
+        "healthy": 0,
+        "nitrogen_deficiency": 3,
+        "other_nutrient_deficiency": 105,
+        "rice_blast": 0
+      },
+      "called_nitrogen_pct": 2.8
+    }
+  },
+  "disabled_on_scanner": [
+    "nitrogen_deficiency"
+  ],
   "min_confidence": 0.5,
   "samples": [
     {
@@ -257,14 +386,16 @@
       "source_file": "HL_464.jpg",
       "group": "bangladesh/healthy-g0043",
       "dataset_label": "healthy",
-      "predicted": "healthy",
-      "confidence": 0.8316,
+      "predicted": "rice_blast",
+      "confidence": 0.5683,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0024,
-        "healthy": 0.8316,
-        "rice_blast": 0.1661
+        "bacterial_leaf_blight": 0.0009,
+        "healthy": 0.4295,
+        "nitrogen_deficiency": 0.0008,
+        "other_nutrient_deficiency": 0.0006,
+        "rice_blast": 0.5683
       },
-      "correct": true,
+      "correct": false,
       "colour": {
         "plant_cover_pct": 15.9,
         "yellow_brown_pct": 11.5
@@ -279,14 +410,14 @@
         ],
         "spot_drop": 0.2
       },
-      "reading": "The model recognised this healthy leaf. The plant tissue is partly yellow or brown (12% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model put this healthy leaf with its rice blast photos. The plant tissue is partly yellow or brown (12% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
-        "title": "No problem found",
+        "title": "Rice blast",
         "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
+          "Avoid excess nitrogen",
+          "Keep the field flooded",
+          "Fungicide if severe: ask agri",
+          "Next season: resistant variety"
         ],
         "uncertain": false,
         "reviewed": false
@@ -299,11 +430,13 @@
       "group": "bangladesh/rice_blast-g0025",
       "dataset_label": "rice_blast",
       "predicted": "rice_blast",
-      "confidence": 0.9629,
+      "confidence": 0.8054,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0007,
-        "healthy": 0.0364,
-        "rice_blast": 0.9629
+        "bacterial_leaf_blight": 0.0003,
+        "healthy": 0.194,
+        "nitrogen_deficiency": 0.0001,
+        "other_nutrient_deficiency": 0.0001,
+        "rice_blast": 0.8054
       },
       "correct": true,
       "colour": {
@@ -320,7 +453,7 @@
         ],
         "spot_drop": 0.432
       },
-      "reading": "The model recognised this rice blast leaf and was sure. The plant tissue is mostly green (6% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this rice blast leaf. The plant tissue is mostly green (6% of plant pixels); there is a distinctly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
         "title": "Rice blast",
         "actions": [
@@ -340,11 +473,13 @@
       "group": "paddy_doctor/bacterial_leaf_blight-g0186",
       "dataset_label": "bacterial_leaf_blight",
       "predicted": "bacterial_leaf_blight",
-      "confidence": 0.9998,
+      "confidence": 0.9987,
       "probabilities": {
-        "bacterial_leaf_blight": 0.9998,
-        "healthy": 0.0,
-        "rice_blast": 0.0002
+        "bacterial_leaf_blight": 0.9987,
+        "healthy": 0.0006,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.0007
       },
       "correct": true,
       "colour": {
@@ -376,16 +511,60 @@
     },
     {
       "n": 4,
+      "source": "kaggle_nutrient",
+      "source_file": "untitled-307.jpg",
+      "group": "kaggle_nutrient/nitrogen_deficiency-g0110",
+      "dataset_label": "nitrogen_deficiency",
+      "predicted": "other_nutrient_deficiency",
+      "confidence": 0.9793,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0,
+        "healthy": 0.0,
+        "nitrogen_deficiency": 0.0207,
+        "other_nutrient_deficiency": 0.9793,
+        "rice_blast": 0.0
+      },
+      "correct": false,
+      "colour": {
+        "plant_cover_pct": 94.7,
+        "yellow_brown_pct": 14.5
+      },
+      "index": {
+        "measured_area_pct": 92.4,
+        "vari_mean": 0.179,
+        "vari_spot": 0.075,
+        "spot_xy": [
+          348,
+          104
+        ],
+        "spot_drop": 0.104
+      },
+      "reading": "The model called this nitrogen deficiency leaf another nutrient deficiency (phosphorus or potassium), which is not one of the scanner's conditions: the scanner would show \"Uncertain result\". The plant tissue is partly yellow or brown (14% of plant pixels); the index is fairly even across the plants.",
+      "advice": {
+        "title": "Uncertain result",
+        "actions": [
+          "Do not act on this scan alone",
+          "Scan 2-3 other leaves",
+          "Ask your agriculturist"
+        ],
+        "uncertain": true,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 5,
       "source": "paddy_doctor",
       "source_file": "110187.jpg",
       "group": "paddy_doctor/healthy-g0272",
       "dataset_label": "healthy",
       "predicted": "healthy",
-      "confidence": 0.9605,
+      "confidence": 0.6174,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0002,
-        "healthy": 0.9605,
-        "rice_blast": 0.0393
+        "bacterial_leaf_blight": 0.0092,
+        "healthy": 0.6174,
+        "nitrogen_deficiency": 0.0003,
+        "other_nutrient_deficiency": 0.0001,
+        "rice_blast": 0.3731
       },
       "correct": true,
       "colour": {
@@ -402,7 +581,7 @@
         ],
         "spot_drop": 0.278
       },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is largely yellow or brown (77% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model recognised this healthy leaf. The plant tissue is largely yellow or brown (77% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
         "title": "No problem found",
         "actions": [
@@ -416,17 +595,19 @@
       }
     },
     {
-      "n": 5,
+      "n": 6,
       "source": "paddy_doctor",
       "source_file": "107953.jpg",
       "group": "paddy_doctor/rice_blast-g0315",
       "dataset_label": "rice_blast",
       "predicted": "rice_blast",
-      "confidence": 1.0,
+      "confidence": 0.9992,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0,
-        "healthy": 0.0,
-        "rice_blast": 1.0
+        "bacterial_leaf_blight": 0.0006,
+        "healthy": 0.0002,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.9992
       },
       "correct": true,
       "colour": {
@@ -457,7 +638,7 @@
       }
     },
     {
-      "n": 6,
+      "n": 7,
       "source": "sethy_india",
       "source_file": "BACTERAILBLIGHT5_160.jpg",
       "group": "sethy_india/bacterial_leaf_blight-g0086",
@@ -467,6 +648,8 @@
       "probabilities": {
         "bacterial_leaf_blight": 1.0,
         "healthy": 0.0,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
         "rice_blast": 0.0
       },
       "correct": true,
@@ -498,17 +681,61 @@
       }
     },
     {
-      "n": 7,
+      "n": 8,
+      "source": "kaggle_nutrient",
+      "source_file": "untitled-344.jpg",
+      "group": "kaggle_nutrient/nitrogen_deficiency-g0117",
+      "dataset_label": "nitrogen_deficiency",
+      "predicted": "nitrogen_deficiency",
+      "confidence": 0.9988,
+      "probabilities": {
+        "bacterial_leaf_blight": 0.0,
+        "healthy": 0.0,
+        "nitrogen_deficiency": 0.9988,
+        "other_nutrient_deficiency": 0.0012,
+        "rice_blast": 0.0
+      },
+      "correct": true,
+      "colour": {
+        "plant_cover_pct": 97.2,
+        "yellow_brown_pct": 40.9
+      },
+      "index": {
+        "measured_area_pct": 92.4,
+        "vari_mean": 0.031,
+        "vari_spot": -0.04,
+        "spot_xy": [
+          162,
+          61
+        ],
+        "spot_drop": 0.07
+      },
+      "reading": "The model called this nitrogen deficiency leaf nitrogen deficiency (correct). That output is switched off on the scanner until it is checked on the scanner's own photos, so the scanner would show \"Uncertain result\". The plant tissue is largely yellow or brown (41% of plant pixels); the index is fairly even across the plants.",
+      "advice": {
+        "title": "Uncertain result",
+        "actions": [
+          "Do not act on this scan alone",
+          "Scan 2-3 other leaves",
+          "Ask your agriculturist"
+        ],
+        "uncertain": true,
+        "reviewed": false
+      }
+    },
+    {
+      "n": 9,
       "source": "bangladesh",
       "source_file": "HL_312.jpg",
       "group": "bangladesh/healthy-g0045",
       "dataset_label": "healthy",
       "predicted": "healthy",
-      "confidence": 0.9866,
+      "confidence": 0.9813,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0002,
-        "healthy": 0.9866,
-        "rice_blast": 0.0132
+        "bacterial_leaf_blight": 0.0001,
+        "healthy": 0.9813,
+        "nitrogen_deficiency": 0.0004,
+        "other_nutrient_deficiency": 0.0002,
+        "rice_blast": 0.0181
       },
       "correct": true,
       "colour": {
@@ -539,17 +766,19 @@
       }
     },
     {
-      "n": 8,
+      "n": 10,
       "source": "sethy_india",
       "source_file": "BLAST5_033.jpg",
       "group": "sethy_india/rice_blast-g0105",
       "dataset_label": "rice_blast",
       "predicted": "rice_blast",
-      "confidence": 0.9973,
+      "confidence": 1.0,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0027,
+        "bacterial_leaf_blight": 0.0,
         "healthy": 0.0,
-        "rice_blast": 0.9973
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 1.0
       },
       "correct": true,
       "colour": {
@@ -580,17 +809,19 @@
       }
     },
     {
-      "n": 9,
+      "n": 11,
       "source": "paddy_doctor",
       "source_file": "103487.jpg",
       "group": "paddy_doctor/bacterial_leaf_blight-g0192",
       "dataset_label": "bacterial_leaf_blight",
       "predicted": "bacterial_leaf_blight",
-      "confidence": 0.974,
+      "confidence": 0.9486,
       "probabilities": {
-        "bacterial_leaf_blight": 0.974,
-        "healthy": 0.012,
-        "rice_blast": 0.014
+        "bacterial_leaf_blight": 0.9486,
+        "healthy": 0.0404,
+        "nitrogen_deficiency": 0.0,
+        "other_nutrient_deficiency": 0.0,
+        "rice_blast": 0.0109
       },
       "correct": true,
       "colour": {
@@ -621,43 +852,44 @@
       }
     },
     {
-      "n": 10,
-      "source": "paddy_doctor",
-      "source_file": "107182.jpg",
-      "group": "paddy_doctor/healthy-g0274",
-      "dataset_label": "healthy",
-      "predicted": "healthy",
-      "confidence": 0.9773,
+      "n": 12,
+      "source": "kaggle_nutrient",
+      "source_file": "untitled-168.jpg",
+      "group": "kaggle_nutrient/nitrogen_deficiency-g0124",
+      "dataset_label": "nitrogen_deficiency",
+      "predicted": "other_nutrient_deficiency",
+      "confidence": 0.5864,
       "probabilities": {
-        "bacterial_leaf_blight": 0.0056,
-        "healthy": 0.9773,
-        "rice_blast": 0.017
+        "bacterial_leaf_blight": 0.0003,
+        "healthy": 0.0,
+        "nitrogen_deficiency": 0.4131,
+        "other_nutrient_deficiency": 0.5864,
+        "rice_blast": 0.0001
       },
-      "correct": true,
+      "correct": false,
       "colour": {
-        "plant_cover_pct": 90.2,
-        "yellow_brown_pct": 0.3
+        "plant_cover_pct": 95.1,
+        "yellow_brown_pct": 8.6
       },
       "index": {
-        "measured_area_pct": 85.9,
-        "vari_mean": 0.229,
-        "vari_spot": -0.034,
+        "measured_area_pct": 89.9,
+        "vari_mean": 0.209,
+        "vari_spot": -0.119,
         "spot_xy": [
-          94,
-          314
+          199,
+          454
         ],
-        "spot_drop": 0.263
+        "spot_drop": 0.328
       },
-      "reading": "The model recognised this healthy leaf and was sure. The plant tissue is mostly green (0% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
+      "reading": "The model called this nitrogen deficiency leaf another nutrient deficiency (phosphorus or potassium), which is not one of the scanner's conditions: the scanner would show \"Uncertain result\". The plant tissue is mostly green (9% of plant pixels); there is a mildly darker or discoloured spot (green +), which in a field photo can be a lesion, a shadow or soil between the leaves.",
       "advice": {
-        "title": "No problem found",
+        "title": "Uncertain result",
         "actions": [
-          "Keep scanning weekly",
-          "Follow your fertilizer plan",
-          "Keep proper water level",
-          "Re-scan if symptoms appear"
+          "Do not act on this scan alone",
+          "Scan 2-3 other leaves",
+          "Ask your agriculturist"
         ],
-        "uncertain": false,
+        "uncertain": true,
         "reviewed": false
       }
     }

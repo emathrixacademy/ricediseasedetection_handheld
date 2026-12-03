@@ -51,10 +51,17 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 
 from train_rgb import build_model, build_transforms  # noqa: E402
+from pi5.config import DISABLED_MODEL_CLASSES  # noqa: E402
 from utils.split_dataset import assign_groups  # noqa: E402
 
-CLASSES = ["bacterial_leaf_blight", "healthy", "rice_blast"]   # ImageFolder order
+# "other_nutrient_deficiency" is not a scanner class: phosphorus- and potassium-deficient
+# photos from the nitrogen experiment, trained so the model must learn the nitrogen
+# symptom, not the photo setting. The scanner ignores this output (as missing probability).
+CLASSES = ["bacterial_leaf_blight", "healthy", "nitrogen_deficiency",
+           "other_nutrient_deficiency", "rice_blast"]
 LABELS = {"healthy": "Healthy", "rice_blast": "Rice blast",
+          "nitrogen_deficiency": "Nitrogen deficiency",
+          "other_nutrient_deficiency": "Other nutrient deficiency (P or K)",
           "bacterial_leaf_blight": "Bacterial leaf blight"}
 PUBLIC = os.path.join(HERE, "dataset", "public")
 # Each source: <PUBLIC>/<key>/images/<class>/*.jpg, extracted from the parquet files.
@@ -96,13 +103,33 @@ SOURCES = {
         "licence": "CC BY 4.0",
         "source": "https://huggingface.co/datasets/Project-AgML/rice_disease_classification_bangladesh",
     },
+    "kaggle_nutrient": {
+        "name": "Nutrient Deficiency Symptoms in Rice",
+        "place": "pot experiment, location not stated",
+        "note": "Rice grown without nitrogen (phosphorus and potassium still given); "
+                "single leaves photographed lengthwise, used as the centre square of each leaf; "
+                "one experiment, one setting. Its phosphorus- and potassium-deficient photos are "
+                "trained as a separate class the scanner never shows, so the model must learn "
+                "the nitrogen symptom rather than the setting.",
+        "classes_used": {"Nitrogen(N)": "nitrogen_deficiency",
+                         "Phosphorus(P)": "other_nutrient_deficiency",
+                         "Potassium(K)": "other_nutrient_deficiency"},
+        "citation": "Raksarikon W (2021). Nutrient-Deficiency-Symptoms-in-Rice. Kaggle. "
+                    "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
+        "licence": "Unknown (not stated by the owner); ask the owner before publishing.",
+        "source": "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice",
+    },
 }
+# Same experiment as the nitrogen photos, other deficiencies: if the model calls
+# these "nitrogen deficiency", it learned the photo setting, not the symptom.
+SHORTCUT = {"source": "kaggle_nutrient", "dirs": {"phosphorus": "Phosphorus deficiency",
+                                                   "potassium": "Potassium deficiency"}}
 CACHE = os.path.join(PUBLIC, "_cache512")
 # Data-loading worker processes. Each one loads its own copy of PyTorch; on a
 # Windows PC with little free memory they can die ("handle is invalid"). The
 # photos are pre-shrunk into CACHE, so loading in the main process is cheap.
 WORKERS = int(os.environ.get("SAMPLE_TESTS_WORKERS", "0"))
-SAMPLE_COUNT = 10
+SAMPLE_COUNT = 12
 SURE_ABOVE = 0.9          # reading wording only
 SPOT_EVEN, SPOT_MILD = 0.15, 0.35   # VARI drop at the spot: wording only, not agronomic
 DUP_HAMMING = 6           # near-duplicate threshold, difference hash bits
@@ -114,12 +141,12 @@ YB_LOW, YB_HIGH = 0.10, 0.30
 # Data
 
 
-def cached_paths(source, cls):
+def cached_paths(source, cls, sub="images"):
     """The source's photos of one class, resized once to at most 512 px."""
-    src = os.path.join(PUBLIC, source, "images", cls)
+    src = os.path.join(PUBLIC, source, sub, cls)
     if not os.path.isdir(src):
         return []
-    dst = os.path.join(CACHE, source, cls)
+    dst = os.path.join(CACHE, source, sub, cls)
     os.makedirs(dst, exist_ok=True)
     out = []
     for f in sorted(os.listdir(src)):
@@ -422,7 +449,18 @@ def fit_3x4(img, w=360, h=480):
 def reading(truth, pred, conf, colour, index, min_conf):
     t, p = LABELS[truth], LABELS[pred]
     sure = " and was sure" if conf >= SURE_ABOVE else ""
-    if pred == truth:
+    if pred in DISABLED_MODEL_CLASSES:
+        first = (f"The model called this {t.lower()} leaf {p.lower()}"
+                 + (" (correct)" if pred == truth else "")
+                 + ". That output is switched off on the scanner until it is checked on the "
+                 "scanner's own photos, so the scanner would show \"Uncertain result\".")
+        conf = 1.0
+    elif pred == "other_nutrient_deficiency":
+        first = (f"The model called this {t.lower()} leaf another nutrient deficiency "
+                 f"(phosphorus or potassium), which is not one of the scanner's conditions: the "
+                 f"scanner would show \"Uncertain result\".")
+        conf = 1.0          # no second "unsure" sentence
+    elif pred == truth:
         first = f"The model recognised this {t.lower()} leaf{sure}."
     else:
         first = f"The model put this {t.lower()} leaf with its {p.lower()} photos."
@@ -468,7 +506,8 @@ def choose_samples(test_items, count):
                 if lane:
                     q.append(lane.pop(0))
         queues[c] = q
-    picks, order = [], [CLASSES.index(k) for k in ("healthy", "rice_blast", "bacterial_leaf_blight")]
+    picks, order = [], [CLASSES.index(k) for k in ("healthy", "rice_blast", "bacterial_leaf_blight",
+                                                   "nitrogen_deficiency")]
     while len(picks) < count and any(queues.values()):
         for c in order:
             if queues[c] and len(picks) < count:
@@ -525,6 +564,24 @@ def main():
     print(f"[B] test accuracy {test['accuracy']:.3f} on {test['photos']} unseen photos; "
           f"{test['per_source']}", flush=True)
 
+    # Shortcut check: the held-out phosphorus/potassium photos (same experiment and
+    # setting as the nitrogen photos). How many does the model call nitrogen deficiency?
+    shortcut = None
+    other = CLASSES.index("other_nutrient_deficiency")
+    held = [it for it in items["test"] if it[1] == other]
+    if held:
+        _, tf = build_transforms(224, 3)
+        counts = np.zeros(len(CLASSES), dtype=int)
+        for it in held:
+            counts[int(predict(model, tf(Image.open(it[0]).convert("RGB"))[None]).argmax())] += 1
+        shortcut = {"held_out_pk": {
+            "label": "Phosphorus- or potassium-deficient (held out)", "photos": len(held),
+            "predicted": {c: int(n) for c, n in zip(CLASSES, counts)},
+            "called_nitrogen_pct": round(100 * counts[CLASSES.index("nitrogen_deficiency")]
+                                         / len(held), 1)}}
+        print(f"[shortcut] held-out P/K photos: {shortcut['held_out_pk']['called_nitrogen_pct']}% "
+              f"called nitrogen deficiency ({shortcut['held_out_pk']['predicted']})", flush=True)
+
     with open(os.path.join(ROOT, "pi5", "advisory.json"), encoding="utf-8") as f:
         advisory = json.load(f)
     min_conf = float(advisory.get("min_confidence", 0.5))
@@ -545,7 +602,11 @@ def main():
         small.save(os.path.join(args.out, f"sample_{n:02d}_rgb.jpg"), quality=86)
         idx_img, index = index_image(small)
         idx_img.save(os.path.join(args.out, f"sample_{n:02d}_index.png"), optimize=True)
-        adv_entry = advisory["uncertain"] if conf < min_conf else advisory["classes"][pred]
+        # The scanner ignores the extra "other nutrient deficiency" output, so for it the
+        # scanner shows "Uncertain result" (see pi5/ai/model_loader.probs_in_config_order).
+        uncertain = (pred == "other_nutrient_deficiency" or pred in DISABLED_MODEL_CLASSES
+                     or conf < min_conf)
+        adv_entry = advisory["uncertain"] if uncertain else advisory["classes"][pred]
         samples.append({
             "n": n, "source": source, "source_file": os.path.basename(path), "group": group,
             "dataset_label": truth, "predicted": pred, "confidence": round(conf, 4),
@@ -553,7 +614,7 @@ def main():
             "correct": pred == truth, "colour": colour, "index": index,
             "reading": reading(truth, pred, conf, colour, index, min_conf),
             "advice": {"title": adv_entry["title"], "actions": [a["screen"] for a in adv_entry["actions"]],
-                       "uncertain": conf < min_conf, "reviewed": bool(advisory.get("reviewed"))},
+                       "uncertain": uncertain, "reviewed": bool(advisory.get("reviewed"))},
         })
         print(f"[sample {n:02d}] {source} {truth} -> {pred} {conf:.2f}", flush=True)
 
@@ -564,7 +625,8 @@ def main():
         "model": {"architecture": "MobileNetV3-Small, ImageNet start, scanner training "
                                   "augmentations, class-weighted loss",
                   "classes": CLASSES, "epochs": args.epochs, "input": "RGB 224 x 224"},
-        "test": test, "cross_dataset": cross,
+        "test": test, "cross_dataset": cross, "shortcut_check": shortcut,
+        "disabled_on_scanner": list(DISABLED_MODEL_CLASSES),
         "min_confidence": min_conf,
         "samples": samples,
     }
