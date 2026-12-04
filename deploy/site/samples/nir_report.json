@@ -1,0 +1,88 @@
+{
+  "dataset": {
+    "name": "AniMonitor False NDVI Dataset: Multispectral Rice Leaf Images (Raspberry Pi)",
+    "author": "dianeq (Hugging Face), 2025",
+    "licence": "CC BY-NC 4.0 (non-commercial research only)",
+    "source": "https://huggingface.co/datasets/dianeq/AniMonitor_False_NDVI_Dataset_Multispectral_Rice_Leaf_Images_RPi",
+    "note": "Raspberry Pi NoIR rice-leaf images as false-colour NDVI (jet), 256 x 256; labels healthy / diseased only; no description published."
+  },
+  "split": {
+    "train": {
+      "diseased": 132,
+      "healthy": 119
+    },
+    "val": {
+      "diseased": 17,
+      "healthy": 28
+    },
+    "test": {
+      "diseased": 147,
+      "healthy": 150
+    },
+    "test_day": "20250401",
+    "train_days": [
+      "20250327",
+      "20250330"
+    ]
+  },
+  "val_accuracy": 0.8222,
+  "test": {
+    "day": "20250401",
+    "accuracy": 0.5185,
+    "recall": {
+      "diseased": 0.558,
+      "healthy": 0.48
+    },
+    "confusion": [
+      [
+        82,
+        65
+      ],
+      [
+        78,
+        72
+      ]
+    ],
+    "classes": [
+      "diseased",
+      "healthy"
+    ]
+  },
+  "model": "MobileNetV3-Small, ImageNet start, 1-channel NDVI input, 12 epochs",
+  "status": "rejected: chance-level on the unseen day; not used on the scanner",
+  "day_effect": {
+    "note": "Mean NDVI index of the leaf (brightest 8% of pixels), 0-255 scale",
+    "rows": [
+      [
+        "27 Mar 2025",
+        "diseased",
+        118.3,
+        149
+      ],
+      [
+        "27 Mar 2025",
+        "healthy",
+        147.2,
+        24
+      ],
+      [
+        "30 Mar 2025",
+        "healthy",
+        158.9,
+        123
+      ],
+      [
+        "1 Apr 2025",
+        "diseased",
+        173.9,
+        147
+      ],
+      [
+        "1 Apr 2025",
+        "healthy",
+        186.7,
+        150
+      ]
+    ]
+  }
+}

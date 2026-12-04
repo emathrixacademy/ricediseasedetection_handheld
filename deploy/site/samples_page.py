@@ -176,6 +176,27 @@ camera is unfamiliar too, which is why that output is switched off on the scanne
                     'never to a fertilizer recommendation. It will be switched on after it is checked '
                     'on the scanner\'s own labelled photos of nitrogen-deficient plants. The sample cards '
                     'below show what the scanner would do.</p>')
+    nir = ""
+    try:
+        nr = json.loads((SAMPLES_DIR / "nir_report.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        nr = None
+    if nr:
+        t_ = nr["test"]
+        day_rows = "".join(f"<tr><td>{_e(r[0])}</td><td>{_e(r[1])}</td><td class=\"n\">{r[2]:.0f}</td>"
+                           f"<td class=\"n\">{r[3]}</td></tr>" for r in nr.get("day_effect", {}).get("rows", []))
+        nir = f"""<h2>NIR model (NoIR camera): not ready</h2>
+<p>Tried on the only public NoIR rice set, {_e(nr["dataset"]["name"])} ({_e(nr["dataset"]["licence"])}):
+NDVI images labelled healthy or diseased, taken on three days. Trained on the first two days and
+tested on the third, it scored <b>{100 * t_["accuracy"]:.0f}%</b> on {sum(map(sum, t_["confusion"]))} photos:
+no better than a coin flip. <b>It is not used on the scanner</b>; NIR stays out of the diagnosis.</p>
+<p>The reason is in the data. Within one day, diseased leaves have lower NDVI than healthy ones,
+but the whole scale moves from day to day with light and camera conditions:</p>
+<div class="wrap"><table><tr><th>Day</th><th>Label</th><th class="n">Leaf NDVI index (0-255)</th>
+<th class="n">Photos</th></tr>{day_rows}</table></div>
+<p>So the scanner's NDVI needs a reference in every shot (a white or grey card in the NoIR view, or
+the scanner's own shaded lighting) before an NIR model can work across days. The NIR model will be
+trained on the scanner's own NoIR captures, taken with that reference.</p>"""
     sc = d.get("shortcut_check") or {}
     shortcut = ""
     if sc:
@@ -230,6 +251,7 @@ datasets as its training photos.</p>
 
 {shortcut}
 {disabled}
+{nir}
 
 <h3>How the tests were done</h3>
 <ol>
