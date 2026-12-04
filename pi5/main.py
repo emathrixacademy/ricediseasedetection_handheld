@@ -128,7 +128,10 @@ class RiceScanner:
             if cls is None or obj is None:
                 degraded.add(f"{name}:unavailable")
             elif getattr(obj, "mock", False):
-                degraded.add(f"{name}:mock")
+                # A classifier without a trained model is left out of the diagnosis
+                # (see run_scan), so it is "no model", not simulated data.
+                kind = "no_model" if name.endswith("_classifier") else "mock"
+                degraded.add(f"{name}:{kind}")
 
         if DecisionFusion is None or self.fusion is None:
             degraded.add("fusion:unavailable")
@@ -156,8 +159,9 @@ class RiceScanner:
               f"not fully operational:")
         for entry in self.degraded:
             name, _, why = entry.partition(":")
-            note = ("package/hardware missing" if why == "unavailable"
-                    else "running on SIMULATED data")
+            note = {"unavailable": "package/hardware missing",
+                    "no_model": "no trained model yet; left out of the diagnosis"}.get(
+                        why, "running on SIMULATED data")
             print(f"[main]   - {name}: {note}")
 
         if len(dead) == len(core):
@@ -255,9 +259,19 @@ class RiceScanner:
         readings = self._measure_biosensor()
 
         # 3. Per-modality inference
-        rgb_res = self.rgb_clf.predict(rgb_img) if self.rgb_clf and rgb_img is not None else None
-        nir_res = self.nir_clf.predict(nir_img) if self.nir_clf and nir_img is not None else None
-        ndvi = nir_res.get("ndvi_value") if nir_res else None
+        # A classifier without a trained model would only produce random
+        # numbers: it is left out entirely, never mixed into the diagnosis.
+        def usable(clf, img):
+            return clf is not None and img is not None and not getattr(clf, "mock", False)
+
+        rgb_res = self.rgb_clf.predict(rgb_img) if usable(self.rgb_clf, rgb_img) else None
+        nir_res = self.nir_clf.predict(nir_img) if usable(self.nir_clf, nir_img) else None
+        # NDVI is measured from the NoIR frame itself; it needs no trained model.
+        ndvi = None
+        if nir_res:
+            ndvi = nir_res.get("ndvi_value")
+        elif self.nir_clf is not None and nir_img is not None:
+            ndvi = round(self.nir_clf.compute_ndvi(nir_img), 4)
 
         valid = {r["analyte"]: r["features"] for r in readings if r.get("features")}
         bio_res = self.bio_clf.predict(valid) if self.bio_clf else None
@@ -284,7 +298,9 @@ class RiceScanner:
                       f"{r['status']} {r.get('message', '')}".rstrip())
         if self.bio_clf and not self.bio_clf.calibrated:
             scan_degraded.add("biosensor:uncalibrated")
-        scan_mock = any(not e.endswith(":uncalibrated") and
+        # Simulated = a contributing input was synthetic (camera, link, display).
+        # Not simulated: an untrained or uncalibrated part that was left out.
+        scan_mock = any(not e.endswith((":uncalibrated", ":no_model")) and
                         not e.startswith("biosensor_") for e in scan_degraded)
 
         # Predefined recommendations for the result (not generated).

@@ -182,3 +182,19 @@ def test_disabled_class_is_not_diagnosed():
     assert DecisionFusion().fuse({"probs": off}, None)["final_confidence"] < 0.5
     on = probs_in_config_order(logits, names, disabled=[])
     assert max(on, key=on.get) == "nitrogen_deficiency"
+
+
+def test_untrained_model_is_left_out_of_the_diagnosis(tmp_path, monkeypatch):
+    """No NIR model yet: its random fallback must never be mixed into the result."""
+    from pi5 import config
+    from pi5 import main as main_mod
+
+    monkeypatch.setattr(config, "IMAGE_DIR", str(tmp_path / "img"))
+    monkeypatch.setattr(config, "LCD_PREVIEW_PATH", str(tmp_path / "lcd.png"))
+    scanner = main_mod.RiceScanner(use_db=False)
+    scanner.nir_clf.mock = True               # as on the scanner today: no NIR model
+    result = scanner.run_scan()
+    scanner.close()
+    assert result["nir"] is None
+    assert "nir" not in result["fused"].get("modalities", [])
+    assert result["ndvi"] is not None         # measured from the frame, no model needed
