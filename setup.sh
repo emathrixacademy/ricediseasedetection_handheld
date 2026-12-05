@@ -98,6 +98,21 @@ if missing:
     sys.exit(1)
 print("    device dependencies OK (display, serial, I2C, imaging)")
 
+# RPi.GPIO importing is not enough: the name is claimed by two packages. The
+# original RPi.GPIO cannot drive a Pi 5 -- its pins hang off the RP1
+# south-bridge and the old register map is gone -- and Raspberry Pi OS ships
+# it as a system package, which --system-site-packages now makes visible
+# inside the venv. The venv's own copy wins on sys.path, so rpi-lgpio should
+# shadow it; this proves that rather than assuming it.
+import RPi.GPIO  # noqa: E402
+if "lgpio" not in sys.modules and not hasattr(RPi.GPIO, "LGPIO_VERSION"):
+    print(f"    WARNING: RPi.GPIO resolved to {RPi.GPIO.__file__}")
+    print("             This looks like the original RPi.GPIO, which fails")
+    print("             on a Pi 5. The display and backlight will not work.")
+    print("               pip uninstall -y RPi.GPIO && pip install rpi-lgpio")
+else:
+    print("    RPi.GPIO is the rpi-lgpio shim (correct for the Pi 5)")
+
 try:
     import picamera2  # noqa: F401
     print("    picamera2 OK (from apt, visible through --system-site-packages)")

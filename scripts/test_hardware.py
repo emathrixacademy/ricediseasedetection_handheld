@@ -61,48 +61,63 @@ def check_uart():
 
 
 def check_i2c_adc():
-    """ADS1115 (0x49) and MCP4725 (0x60) presence on the I2C bus."""
+    """ADS1115 (0x49) and MCP4725 (0x60) — asked of the ESP32, not the Pi.
+
+    The analog front end hangs off the ESP32's I2C bus (ESP32 GPIO21/22), not
+    the Pi's. This used to scan the Pi's own bus with SMBus(1) -- /dev/i2c-1,
+    which is Pi GPIO2/3 -- where by design nothing is connected, so it failed
+    on every correctly built unit and named ESP32 pin numbers as though they
+    were Pi pins. It sent people to re-check a bus that is meant to be empty.
+
+    The ESP32 latches both init results at boot and reports them in its
+    CMD:STATUS reply, so that is the honest source:
+        DATA:STATUS:OK                     both came up
+        DATA:STATUS:DEGRADED:ADC_INIT      ADS1115 absent or at a wrong address
+        DATA:STATUS:DEGRADED:DAC_INIT      MCP4725 absent or at a wrong address
+        DATA:STATUS:DEGRADED:ADC_AND_DAC_INIT   the bus itself is down
+    """
     try:
-        from smbus2 import SMBus  # type: ignore
+        import serial  # type: ignore
     except ImportError:
-        report("I2C / ADC", SKIP, "smbus2 not installed")
+        report("Analog front end (ADS1115 + MCP4725)", SKIP,
+               "pyserial not installed")
         return
     try:
-        found = []
-        with SMBus(1) as bus:
-            for addr in (0x49, 0x60):
-                try:
-                    bus.write_quick(addr)
-                    found.append(addr)
-                except OSError:
-                    pass
-        shown = [hex(a) for a in found]
-        # Both devices are required. The ADC alone cannot run a sweep -- with
-        # no DAC there is no potential to apply -- so reporting PASS on 0x49
-        # alone would call a scanner healthy that can only ever return zeros.
-        missing = [hex(a) for a in (0x49, 0x60) if a not in found]
-        if not missing:
-            report("I2C / ADC (ADS1115 0x49, MCP4725 0x60)", PASS,
-                   f"found {shown}")
-        elif found:
-            report("I2C / ADC", FAIL,
-                   f"found {shown}, missing {missing} — "
-                   + _addr_hint(missing))
-        else:
-            report("I2C / ADC", FAIL,
-                   "neither device answered — check SDA GPIO21, SCL GPIO22, "
-                   "3.3 V and the pull-ups")
+        ser = serial.Serial(UART_PORT, 115200, timeout=2)
+        ser.reset_input_buffer()
+        ser.write(b"CMD:STATUS\n")
+        line = ser.readline().decode(errors="replace").strip()
+        ser.close()
     except Exception as exc:  # noqa: BLE001
-        report("I2C / ADC", SKIP, str(exc))
+        report("Analog front end (ADS1115 + MCP4725)", SKIP,
+               f"{UART_PORT} unavailable: {exc}")
+        return
+
+    name = "Analog front end (ADS1115 0x49, MCP4725 0x60)"
+    if line == "DATA:STATUS:OK":
+        report(name, PASS, "ESP32 reports both initialised")
+    elif line.startswith("DATA:STATUS:DEGRADED:"):
+        reason = line[len("DATA:STATUS:DEGRADED:"):]
+        report(name, FAIL, f"ESP32 reports {reason} — " + _afe_hint(reason))
+    elif line:
+        report(name, FAIL, f"unexpected reply: {line!r}")
+    else:
+        report(name, SKIP,
+               "no reply from the ESP32 — fix the UART check first")
 
 
-def _addr_hint(missing):
-    """Name the usual reason a specific address is absent."""
+def _afe_hint(reason):
+    """Name the usual cause of each degraded-front-end reason."""
     hints = {
-        "0x49": "ADS1115 ADDR must go to 3.3 V for 0x49 (at GND it is 0x48)",
-        "0x60": "MCP4725 A0 to GND gives 0x60; Adafruit boards are often 0x62",
+        "ADC_INIT":
+            "ADS1115 ADDR must go to 3.3 V for 0x49 (at GND it is 0x48)",
+        "DAC_INIT":
+            "MCP4725 A0 to GND gives 0x60; Adafruit boards are often 0x62",
+        "ADC_AND_DAC_INIT":
+            "neither answered, so suspect the bus itself: SDA on ESP32 "
+            "GPIO21, SCL on GPIO22, 3.3 V, and the pull-ups",
     }
-    return "; ".join(hints.get(a, a) for a in missing)
+    return hints.get(reason, "see esp32/src/main.cpp afeFaultReason()")
 
 
 def check_tft():
