@@ -198,7 +198,14 @@ def load_model(path, num_classes=NUM_CLASSES):
     if not path or not os.path.exists(path):
         # Loud, not silent: a missing model means every prediction downstream
         # is a random number, and that must be visible in the process output.
-        print(f"[model_loader] WARNING: no model{f" at {path!r}" if path else " file"} -- "
+        # Built separately rather than nested inside the f-string: reusing the
+        # same quote character inside an f-string needs Python 3.12 (PEP 701),
+        # and Raspberry Pi OS Bookworm ships 3.11. As written before, this was
+        # a SyntaxError on the target device -- pi5.ai could not be imported at
+        # all, main.py caught that as "ai package unavailable" and the scanner
+        # ran with no classifiers while still producing diagnoses.
+        where = f" at {path!r}" if path else " file"
+        print(f"[model_loader] WARNING: no model{where} -- "
               f"falling back to RANDOM MOCK predictions")
         return _mock_wrapper(num_classes)
 
