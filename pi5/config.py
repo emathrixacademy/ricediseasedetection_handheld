@@ -115,7 +115,14 @@ LCD_SPI_PORT = 0
 LCD_SPI_DEVICE = 0           # CE0 = GPIO8
 LCD_DC = 25                  # data / command select
 LCD_RST = 24                 # reset
-LCD_BL = 18                  # backlight switch gate (PWM capable)
+# Backlight switch gate. Set LCD_BL=-1 when the module's LED pin is wired
+# straight to 3.3 V instead of through the switch -- which is how the common
+# red "2.4 TFT SPI 240X320 V1.3" boards are usually hooked up, since they
+# carry their own series resistor. With a pin number set but nothing attached,
+# luma still claims the GPIO, and on a Pi 5 a refused claim raises during
+# init: the driver then falls back to mock and the panel stays dark even
+# though SPI was fine. -1 skips the claim and leaves the light always on.
+LCD_BL = int(os.getenv("LCD_BL", "18"))
 LCD_SPI_HZ = int(os.getenv("LCD_SPI_HZ", "32000000"))
 # The ILI9341 is natively 320 x 240 (landscape); luma's rotate=1 turns it to
 # portrait. Use 3 if the panel is mounted the other way up; 0 or 2 = landscape.

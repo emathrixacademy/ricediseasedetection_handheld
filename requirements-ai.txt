@@ -1,0 +1,40 @@
+# ── Inference backends (optional) ──
+#
+#     pip install -r requirements-ai.txt
+#
+# Split out of requirements.txt on purpose. These are the largest packages in
+# the project by two orders of magnitude, and a wheel for a given version is
+# not always published for aarch64/Python 3.11. When they sat in the same file
+# as luma.lcd, one failed resolve aborted the whole install under `set -e` and
+# the display stack was never installed -- the panel could not light up
+# because of a tensorflow wheel it never used.
+#
+# The device runs WITHOUT these: pi5/ai/model_loader.py wraps every backend
+# import in try/except and falls back to a loudly-flagged random mock. So the
+# cameras, display, UART and database all work before this file is installed;
+# only real predictions need it.
+#
+# On the Pi 5 the intended backend is the Hailo-8L (.hef) or ONNX. torch and
+# tensorflow are mainly for the workstation -- the Pi does not need them to
+# serve a converted model.
+
+onnx>=1.14
+onnxruntime>=1.16
+
+# torch is needed on the Pi only to load a raw .pt checkpoint directly.
+# Prefer exporting to ONNX or .hef on the workstation and shipping that.
+torch>=2.0
+torchvision>=0.15
+onnxscript>=0.1        # required by torch.onnx.export on torch>=2.5
+
+# tensorflow is needed only for the .tflite backend. There is no official
+# aarch64 wheel for every version; if pip cannot find one, skip it -- nothing
+# else in the project imports tf.
+tensorflow>=2.14
+
+# ── Hailo-8L ──
+# hailo-platform is NOT on PyPI. Install the HailoRT .deb and its Python
+# bindings from Hailo's developer zone, matching the driver version:
+#     sudo apt install -y ./hailort_<ver>_arm64.deb
+#     pip install hailort-<ver>-cp311-cp311-linux_aarch64.whl
+# pi5/ai/hailo_inference.py reports mock mode when the runtime is absent.

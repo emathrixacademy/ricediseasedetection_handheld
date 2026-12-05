@@ -13,6 +13,11 @@ Wiring (Pi 5, BCM numbering):
     RST  -> GPIO24     (pin 18)   LED   -> backlight switch, gate on GPIO18
 SDO/MISO and the touch pins are not connected.
 
+If the module's LED pin goes straight to 3.3 V instead of through the switch
+-- the usual wiring for the red "2.4 TFT SPI 240X320 V1.3" boards, which carry
+their own series resistor -- run with ``LCD_BL=-1`` so the driver does not try
+to claim a backlight pin that is not there.
+
 On a Pi 5 luma's GPIO calls go through ``rpi-lgpio`` (RPi.GPIO itself does
 not support the Pi 5's RP1 chip).
 """
@@ -35,9 +40,14 @@ try:
     from luma.core.interface.serial import spi  # type: ignore
     from luma.lcd.device import ili9341  # type: ignore
     _LCD_AVAILABLE = True
-except Exception:
+    _LCD_IMPORT_ERROR = None
+except Exception as _exc:  # luma.lcd, spidev or RPi.GPIO missing
     spi = ili9341 = None
     _LCD_AVAILABLE = False
+    # Kept so init() can name the missing package. "mock" alone sent people
+    # looking at the ribbon cable when the real cause was a package that had
+    # never been installed.
+    _LCD_IMPORT_ERROR = _exc
 
 # Colours (RGB).
 BG = (12, 18, 16)
@@ -102,6 +112,11 @@ class LCDDriver:
         if self.mock:
             print("[LCDDriver:mock] init (240x320 TFT, preview at "
                   f"{config.LCD_PREVIEW_PATH})")
+            if _LCD_IMPORT_ERROR is not None:
+                print(f"[LCDDriver:mock] reason: {type(_LCD_IMPORT_ERROR).__name__}: "
+                      f"{_LCD_IMPORT_ERROR}")
+                print("[LCDDriver:mock] on the Pi, install the display stack: "
+                      "pip install -r requirements.txt")
             return
         try:
             serial = spi(
@@ -111,17 +126,45 @@ class LCDDriver:
                 gpio_RST=config.LCD_RST,
                 bus_speed_hz=config.LCD_SPI_HZ,
             )
-            self._device = ili9341(
-                serial,
+            kwargs = dict(
                 width=320,             # native panel geometry; rotate sets
                 height=240,            # the orientation we draw in
                 rotate=config.LCD_ROTATE,
-                gpio_LIGHT=config.LCD_BL,
-                active_low=False,
             )
-            self._device.backlight(True)
+            use_bl = config.LCD_BL >= 0
+            if use_bl:
+                kwargs.update(gpio_LIGHT=config.LCD_BL, active_low=False)
+            try:
+                self._device = ili9341(serial, **kwargs)
+            except Exception as exc:
+                # A backlight pin that cannot be claimed is not a reason to
+                # give up on the panel: the picture does not go through it.
+                # Retry without it, and say so, rather than reporting a dark
+                # screen when only the light was unavailable.
+                if not use_bl:
+                    raise
+                print(f"[LCDDriver] backlight pin GPIO{config.LCD_BL} "
+                      f"unavailable ({type(exc).__name__}: {exc}); "
+                      f"continuing without backlight control")
+                kwargs.pop("gpio_LIGHT", None)
+                kwargs.pop("active_low", None)
+                use_bl = False
+                self._device = ili9341(serial, **kwargs)
+            # luma registers its own cleanup() with atexit, and that cleanup
+            # blanks the panel and drops the backlight. Without persist, every
+            # short-lived run -- the self-test, this module's demo, any script
+            # that draws and exits -- cleared the screen on the way out, so a
+            # panel that was working looked dead. The handheld also wants the
+            # last verdict to stay readable after the process stops.
+            self._device.persist = True
+            if use_bl:
+                self._device.backlight(True)
         except Exception as exc:
-            print(f"[LCDDriver] hardware init failed, using mock: {exc}")
+            print(f"[LCDDriver] hardware init failed, using mock: "
+                  f"{type(exc).__name__}: {exc}")
+            print("[LCDDriver] check: SPI enabled (/dev/spidev0.0 exists), "
+                  "DC=GPIO25, RST=GPIO24, BL=GPIO18, VCC on 3.3 V -- "
+                  "then run: python scripts/lcd_bringup.py")
             self.mock = True
             self._device = None
 

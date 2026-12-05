@@ -1,47 +1,53 @@
-# ── Rice Disease Detection Handheld — Pi 5 Python dependencies ──
-# Install on the Raspberry Pi 5 inside a venv:  pip install -r requirements.txt
+# ── Rice Disease Detection Handheld — Pi 5 runtime dependencies ──
+#
+# Install on the Raspberry Pi 5:
+#     python3 -m venv --system-site-packages venv
+#     source venv/bin/activate
+#     pip install -r requirements.txt
+#
+# This file holds only what the DEVICE needs to run: cameras, display, serial,
+# I2C and the database. It is deliberately small and fast to install, because
+# everything hardware depends on it.
+#
+# The AI stack lives in requirements-ai.txt and the training tools in
+# requirements-training.txt. They are separate on purpose: torch and
+# tensorflow are hundreds of megabytes and the wheel for a given version is
+# not always published for aarch64. When they were in this file, a failed
+# torch install took luma.lcd down with it and the display could not come up
+# at all -- the screen was held hostage by a dependency it never used.
 
-# Core
-picamera2>=0.3.12
+# ── Cameras ───────────────────────────────────────────────────────────────
+# picamera2 is NOT pip-installable in a useful way: it needs the libcamera
+# Python bindings, which are built against the system libcamera and come from
+# apt as python3-picamera2. Create the venv with --system-site-packages and
+# the apt copy is visible inside it. Adding picamera2 here instead makes pip
+# try to build it from source, which fails, and with `set -e` in setup.sh
+# takes the whole setup down with it.
+#     sudo apt install -y python3-picamera2 python3-libcamera libcamera-dev
+
+# ── Core ──────────────────────────────────────────────────────────────────
 numpy>=1.24
 opencv-python-headless>=4.8
 Pillow>=10.0
 
-# AI
-torch>=2.0
-torchvision>=0.15
-tensorflow>=2.14
-onnx>=1.14
-onnxruntime>=1.16
-onnxscript>=0.1        # required by torch.onnx.export on torch>=2.5
+# ── Display — 2.4" ILI9341 TFT on SPI0 ────────────────────────────────────
+# rpi-lgpio provides the RPi.GPIO import on top of lgpio. The original
+# RPi.GPIO cannot work on a Pi 5: the GPIO lines hang off the RP1
+# south-bridge and it talks to a register map that no longer exists.
+# Never install both -- they claim the same import name.
+luma.lcd>=2.11
+spidev>=3.6
+rpi-lgpio>=0.6 ; platform_machine in "aarch64 armv7l armv6l"
+smbus2>=0.4
 
-# Hailo (install separately per Hailo docs — not on PyPI)
-# hailo-platform
+# ── Serial link to the ESP32 ──────────────────────────────────────────────
+pyserial>=3.5
 
-# Database
+# ── Database ──────────────────────────────────────────────────────────────
 psycopg2-binary>=2.9
 sqlalchemy>=2.0
 alembic>=1.12
 
-# Display — 2.4" ILI9341 TFT on SPI0 (luma.lcd). On the Pi 5, rpi-lgpio stands in
-# for RPi.GPIO, which does not support the Pi 5's RP1 GPIO chip.
-luma.lcd>=2.11
-spidev>=3.6
-rpi-lgpio>=0.6 ; platform_machine == "aarch64"
-smbus2>=0.4
-
-# Serial
-pyserial>=3.5
-
-# Monitoring
+# ── Monitoring ────────────────────────────────────────────────────────────
 flask>=3.0
 psutil>=5.9
-
-# ── Training (workstation only) ──
-matplotlib>=3.7
-scikit-learn>=1.3
-seaborn>=0.12
-pyyaml>=6.0
-albumentations>=1.3
-tensorboard>=2.14
-reportlab>=4.0

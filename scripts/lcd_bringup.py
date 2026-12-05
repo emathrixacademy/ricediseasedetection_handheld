@@ -183,6 +183,12 @@ def stage_backlight(assume_yes):
     is the fastest way to separate "the panel is dark" from "the panel shows
     nothing" -- two faults that look the same and share no cause.
     """
+    if config.LCD_BL < 0:
+        head(1, "backlight — no GPIO control (LCD_BL=-1)")
+        report(SKIP, "backlight",
+               "LED pin is wired straight to 3.3 V, so it is always on "
+               "and there is nothing to toggle")
+        return None
     head(1, f"backlight — GPIO{config.LCD_BL} only, no SPI")
     try:
         pin = _Pin(config.LCD_BL)
@@ -241,9 +247,9 @@ def open_panel(hz, bgr):
     kwargs = dict(
         width=320, height=240,
         rotate=config.LCD_ROTATE,
-        gpio_LIGHT=config.LCD_BL,
-        active_low=False,
     )
+    if config.LCD_BL >= 0:
+        kwargs.update(gpio_LIGHT=config.LCD_BL, active_low=False)
     if bgr:
         kwargs["bgr"] = True
     try:
@@ -272,14 +278,30 @@ def stage_init(hz, bgr):
         device = open_panel(hz, bgr)
     except Exception as exc:
         report(FAIL, "panel init", f"{type(exc).__name__}: {exc}")
-        suspects(
-            "RESET not on GPIO%d (pin 18)" % config.LCD_RST,
-            "DC not on GPIO%d (pin 22)" % config.LCD_DC,
-            "SPI busy or claimed by another process",
-            "a GPIO backend that cannot drive pins on this board",
-        )
+        if isinstance(exc, ImportError):
+            # Not a wiring fault at all. Listing wires here -- which it used to
+            # do for every failure -- sends someone to the bench over a package
+            # that was never installed. Reachable when --stage skips stage 0.
+            suspects(
+                "the display stack is not installed: "
+                "pip install -r requirements.txt",
+                "the venv cannot see it -- activate it first: "
+                "source venv/bin/activate",
+                "run stage 0 for the full environment check: "
+                "python scripts/lcd_bringup.py --stage 0",
+            )
+        else:
+            suspects(
+                "RESET not on GPIO%d (pin 18)" % config.LCD_RST,
+                "DC not on GPIO%d (pin 22)" % config.LCD_DC,
+                "SPI busy or claimed by another process",
+                "a GPIO backend that cannot drive pins on this board",
+            )
         return None
-    device.backlight(True)
+    if config.LCD_BL >= 0:
+        # Not called with LCD_BL=-1: luma raises when asked to switch a light
+        # it was never given a pin for.
+        device.backlight(True)
     report(PASS, "panel init",
            f"{device.width}x{device.height}, rotate={config.LCD_ROTATE}, "
            f"{hz/1e6:.0f} MHz")
@@ -402,10 +424,11 @@ def main():
                     help="panel wants BGR order (red and blue swapped)")
     args = ap.parse_args()
 
+    led = "hardwired to 3.3 V" if config.LCD_BL < 0 else f"GPIO{config.LCD_BL}"
     print(f"{BOLD}=== ILI9341 bring-up ==={OFF}")
     print(f"    SPI{config.LCD_SPI_PORT}.{config.LCD_SPI_DEVICE} @ "
           f"{args.hz/1e6:.0f} MHz · DC GPIO{config.LCD_DC} · "
-          f"RST GPIO{config.LCD_RST} · LED GPIO{config.LCD_BL} · "
+          f"RST GPIO{config.LCD_RST} · LED {led} · "
           f"rotate={config.LCD_ROTATE}")
 
     results = {}

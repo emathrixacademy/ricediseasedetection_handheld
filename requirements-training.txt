@@ -1,0 +1,16 @@
+# ── Training and reporting (workstation only) ──
+#
+#     pip install -r requirements-ai.txt -r requirements-training.txt
+#
+# Do NOT install these on the handheld. Nothing under pi5/ imports them; they
+# belong to training/ and to the report generators. Keeping them off the
+# device keeps the SD card and the setup time down, and keeps a failed
+# matplotlib build from blocking the display stack.
+
+matplotlib>=3.7
+scikit-learn>=1.3
+seaborn>=0.12
+pyyaml>=6.0
+albumentations>=1.3
+tensorboard>=2.14
+reportlab>=4.0

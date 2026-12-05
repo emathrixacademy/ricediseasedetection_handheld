@@ -35,6 +35,19 @@ tests/       pytest suites (hardware-aware, mock fallbacks)
 setup.sh     One-command Pi 5 setup (no Docker)
 ```
 
+Dependencies are split in three, so a failed install in one layer cannot take
+the others down with it:
+
+| file | what it holds | where |
+|---|---|---|
+| `requirements.txt` | display, cameras, UART, I2C, database | the device — required |
+| `requirements-ai.txt` | ONNX / torch / tensorflow backends | the device — optional, large |
+| `requirements-training.txt` | training and report tooling | workstation only |
+
+`picamera2` is deliberately in none of them: it comes from apt
+(`python3-picamera2`) and pip cannot build it. The venv must therefore be
+created with `--system-site-packages`, which `setup.sh` does.
+
 ---
 
 ## Quick Start
@@ -49,6 +62,15 @@ bash scripts/run.sh     # start main.py + monitoring dashboard
 ```
 Install the Hailo runtime separately per
 [hailo-rpi5-examples](https://github.com/hailo-ai/hailo-rpi5-examples).
+
+**TFT stays dark?** Bring the display up one layer at a time — the stages fail
+differently, so the first failure names the fault:
+```bash
+source venv/bin/activate
+python scripts/lcd_bringup.py          # 0 environment, 1 backlight, 2 init, 3 colour, 4 geometry, 5 app
+LCD_BL=-1 python scripts/lcd_bringup.py   # if the module's LED pin goes straight to 3.3 V
+LCD_SPI_HZ=8000000 python scripts/lcd_bringup.py  # if the picture is noisy or torn
+```
 
 ### ESP32 Firmware
 ```bash
