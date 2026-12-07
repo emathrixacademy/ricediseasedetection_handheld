@@ -65,3 +65,5 @@ training/dataset/public/
 # Local WiFi/OTA credentials -- never commit (the repo is public).
 # The file header says it is gitignored; this is the rule that makes it true.
 esp32/src/wifi_credentials.h
+docs/*.mp4
+docs/capcut/
