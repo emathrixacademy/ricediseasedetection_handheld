@@ -1,7 +1,7 @@
 """Rice Plant Health Scanner project page (Railway).
 
 A showcase: the 3D model, the 3D biosensor, an in-browser simulation of the
-scanner's software, how it works, and the bill of materials. Python standard
+scanner's software and how it works. Python standard
 library only. The image holds only this folder (see /Dockerfile and
 /.dockerignore): no source code, firmware, schematics or internal documents
 are served or shipped.
@@ -13,11 +13,9 @@ Environment:
 
 from __future__ import annotations
 
-import csv
 import html
 import json
 import os
-import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -28,7 +26,6 @@ import wiring
 
 HERE = Path(__file__).resolve().parent
 COMMIT = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:7]
-BOM_CSV = HERE / "bom.csv"
 ADVISORY_JSON = HERE / "advisory.json"   # copy of pi5/advisory.json (a test checks)
 PAGES = {"/cad": "cad.html", "/biosensor": "biosensor.html", "/sim": "sim.html"}
 FAVICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3C9 9 6 15 6 '
@@ -174,11 +171,6 @@ the I&sup2;C bus, the potentiostat and the electrodes. Printable from the browse
 <h2>Inside the scanner</h2>
 <div class="cards">{specs}</div>
 
-<h2>Bill of materials</h2>
-<a class="big" href="/bom">Open the bill of materials</a>
-<div class="box">Every part for one scanner, with estimated prices in Philippine pesos. Also as
-CSV for Excel.</div>
-
 <h2>All pages</h2><ul>
 <li><a href="/cad">Interactive 3D model of the scanner</a></li>
 <li><a href="/biosensor">3D biosensor</a></li>
@@ -187,8 +179,7 @@ CSV for Excel.</div>
 <li><a href="/sim">Scanner simulation</a></li>
 <li><a href="/process">How it works</a></li>
 <li><a href="/advice">Recommendations (What to do)</a></li>
-<li><a href="/wiring">Wiring schematics of every part</a></li>
-<li><a href="/bom">Bill of materials</a> &middot; <a href="/bom.csv">CSV</a></li></ul>
+<li><a href="/wiring">Wiring schematics of every part</a></li></ul>
 <p class="muted">eMathrix Technologies &middot; Block 6 Lot 28 Katapatan Main Road, Banaybanay,
 Cabuyao City, Laguna</p>""", "Handheld rice plant health scanner: RGB and near-infrared imaging, "
         "a microneedle biosensor and on-device AI.")
@@ -381,71 +372,6 @@ research prototype</p>""", "Wiring schematics of every part of the rice plant he
 
 
 # --------------------------------------------------------------------------------------------
-# Bill of materials
-
-
-def bom_sections() -> list[tuple[str, list[dict[str, str]], float]]:
-    out: list[tuple[str, list[dict[str, str]], float]] = []
-    with BOM_CSV.open(encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            amount = float(row["qty"]) * float(row["unit_price_php"])
-            row["amount"] = f"{amount:.2f}"
-            if not out or out[-1][0] != row["section"]:
-                out.append((row["section"], [], 0.0))
-            name, rows, sub = out[-1]
-            out[-1] = (name, [*rows, row], sub + amount)
-    return out
-
-
-def peso(v: float) -> str:
-    return f"&#8369;{v:,.2f}"
-
-
-# Contingency on the base build (A-G): 2.4 %, rounded so the total is a round figure.
-BOM_CONTINGENCY_PHP = 859.00
-BOM_CONTINGENCY_LABEL = "Contingency (2.4%)"
-
-
-def bom() -> str:
-    parts, base, spares = [], 0.0, 0.0
-    for section, rows, sub in bom_sections():
-        if section.startswith("H"):
-            spares += sub
-        else:
-            base += sub
-        body = "".join(
-            f"<tr><td>{html.escape(r['item'])}</td><td>{html.escape(r['specification'])}</td>"
-            f'<td class="n">{float(r["qty"]):g}</td><td>{html.escape(r["unit"])}</td>'
-            f'<td class="n">{peso(float(r["unit_price_php"]))}</td>'
-            f'<td class="n">{peso(float(r["amount"]))}</td></tr>'
-            for r in rows)
-        parts.append(
-            f"<h2>{html.escape(section)}</h2><div class=\"wrap\"><table><tr><th>Item</th>"
-            '<th>Specification</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit price</th>'
-            f'<th class="n">Amount</th></tr>{body}<tr class="sub"><td colspan="5">Subtotal</td>'
-            f'<td class="n">{peso(sub)}</td></tr></table></div>')
-    total = base + spares + BOM_CONTINGENCY_PHP
-    date = time.strftime("%B %d, %Y").replace(" 0", " ")
-    summary = (
-        '<h2>Summary</h2><div class="wrap"><table><tr><th></th><th class="n">Amount</th></tr>'
-        f'<tr><td>Base build (A&ndash;G)</td><td class="n">{peso(base)}</td></tr>'
-        f'<tr><td>Spares and consumables (H)</td><td class="n">{peso(spares)}</td></tr>'
-        f'<tr><td>{BOM_CONTINGENCY_LABEL}</td><td class="n">{peso(BOM_CONTINGENCY_PHP)}</td></tr>'
-        f'<tr class="sub"><td>TOTAL, one scanner</td><td class="n">{peso(total)}</td></tr>'
-        "</table></div>")
-    return page("Rice Scanner Bill of Materials", f"""<p><a href="/">&larr; Project page</a></p>
-<h1>Bill of materials</h1>
-<p class="muted">One handheld scanner &middot; prepared by eMathrix Technologies &middot; {date}
-&middot; <a href="/bom.csv">Download as CSV (opens in Excel)</a></p>
-{''.join(parts)}
-{summary}
-<p class="total">Total, one scanner: {peso(total)}</p>
-<p class="muted">Prices are estimates for budgeting (Philippine market, November 2026); confirm
-with the supplier before ordering.</p>""", "Parts list with estimated prices for one rice plant "
-                "health scanner.", wide=True)
-
-
-# --------------------------------------------------------------------------------------------
 # Server
 
 
@@ -511,11 +437,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, ADVISORY_JSON.read_bytes(), "application/json")
         if path == "/wiring":
             return self._send(200, wiring_page())
-        if path == "/bom":
-            return self._send(200, bom())
-        if path == "/bom.csv":
-            return self._send(200, BOM_CSV.read_bytes(), "text/csv; charset=utf-8",
-                              {"Content-Disposition": 'attachment; filename="rice-scanner-bom.csv"'})
         return self._send(404, page("Not found", '<p>Page not found. <a href="/">Project page</a></p>'))
 
     do_GET = do_HEAD = _route
