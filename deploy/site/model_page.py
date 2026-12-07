@@ -16,7 +16,6 @@ from samples_page import LABELS, SAMPLES_DIR
 
 # Hand-kept deployment status (update with each step).
 DEPLOYMENT = {
-    "updated": "7 December 2026",
     "steps": [
         ("Train in PyTorch", "done", "On a PC, from the public datasets (see below)."),
         ("Export to ONNX", "done",
@@ -89,8 +88,7 @@ def body() -> str:
     return f"""<p><a href="/">&larr; Project page</a> &middot; <a href="/samples">Sample tests</a></p>
 <h1>Model details</h1>
 <p class="muted">Model card for the scanner's AI. Numbers are read from the training run's own
-records (model version {_e(m.get("version", ""))}, trained {_e(d["created"])}); deployment status
-as of {_e(DEPLOYMENT["updated"])}.</p>
+records (model version {_e(m.get("version", ""))}).</p>
 
 <h2>At a glance</h2>
 <div class="wrap"><table>
@@ -111,7 +109,7 @@ diagnosis.</td></tr>
 <h2>1. Architecture and model version</h2>
 <p><b>{_e(m["architecture"].split(",")[0])}</b> (torchvision), transfer learning from
 {_e(tr.get("pretrained", "ImageNet"))}. Input: {_e(m["input"])}. Model version
-<b>{_e(m.get("version", ""))}</b>, trained {_e(d["created"])}.</p>
+<b>{_e(m.get("version", ""))}</b>.</p>
 <p>Outputs: {_e(outputs)}. "Other nutrient deficiency" is a training-only class (phosphorus and
 potassium photos) that teaches the model the nitrogen symptom rather than the photo setting; the
 scanner never shows it. Switched off on the scanner: {_e(off_txt)}.</p>

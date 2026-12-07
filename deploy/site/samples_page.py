@@ -231,7 +231,7 @@ my conditions" and lowers the confidence.</p>
     return f"""<p><a href="/">&larr; Project page</a> &middot; <a href="/model">Model details</a></p>
 <h1>Sample tests on real photos</h1>
 <p class="muted">The scanner's colour-image model, trained and tested on real rice-leaf field
-photos from {len(sets)} public datasets. Run on {_e(d["created"])}.</p>
+photos from {len(sets)} public datasets.</p>
 <p class="note"><b>What this is, and what it is not.</b> These are real field photos and the
 model's real answers on photos it never saw during training. It is a <b>stand-in</b> for the
 scanner: the photos come from other cameras and other countries, only the colour model is

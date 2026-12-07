@@ -1,5 +1,5 @@
 {
-  "version": "draft-2026-12-04-philrice",
+  "version": "draft-philrice-1",
   "reviewed": false,
   "reviewed_by": null,
   "note": "DRAFT for the research team, taken from PhilRice publications (PalayCheck System 2022 Revised Edition; Diseases of the rice plant in the Philippines flash cards; PhilRice news pages). The IRRI Rice Knowledge Bank did not load when collected. Check each line against its source page, have an agronomist review it, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches.",

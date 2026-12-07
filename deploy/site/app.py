@@ -326,11 +326,11 @@ def advice_page() -> str:
               "nitrogen_deficiency": "Nitrogen deficiency", "water_deficit": "Water deficit",
               "heat_stress": "Heat stress"}
     status = ('<p class="box">Reviewed by ' + html.escape(str(data.get("reviewed_by") or "")) +
-              f' &middot; version {html.escape(str(data.get("version")))}</p>') if data.get("reviewed") else (
+              '</p>') if data.get("reviewed") else (
         '<p class="note"><b>Draft.</b> Taken from PhilRice publications (PalayCheck System 2022, '
         'Diseases of the rice plant in the Philippines flash cards, PhilRice news pages), for the '
         'research team to check against each source and have reviewed by an agronomist. '
-        f'Version {html.escape(str(data.get("version")))}.</p>')
+        '</p>')
 
     def entry(heading, e):
         items = "".join(f"<li><b>{html.escape(a['screen'])}.</b> {html.escape(a['detail'])}</li>"

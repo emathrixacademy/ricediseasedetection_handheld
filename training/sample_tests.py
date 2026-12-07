@@ -36,7 +36,6 @@ biosensor reading. Fine-tune on the scanner's own captures (train_rgb.py
 """
 
 import argparse
-import datetime
 import json
 import os
 import random
@@ -645,7 +644,6 @@ def main():
         print(f"[sample {n:02d}] {source} {truth} -> {pred} {conf:.2f}", flush=True)
 
     result = {
-        "created": datetime.date.today().isoformat(),
         "datasets": {s: SOURCES[s] for s in sources},
         "split": split_info, "cap_per_source_class": args.cap,
         "model": {"architecture": "MobileNetV3-Small, ImageNet start, scanner training "
