@@ -228,7 +228,7 @@ my conditions" and lowers the confidence.</p>
         f'Licence: {_e(v["licence"])}<br><span class="muted">{_e(v["citation"])} '
         f'<a href="{_e(v["source"])}">source</a></span></li>' for v in sets.values())
 
-    return f"""<p><a href="/">&larr; Project page</a></p>
+    return f"""<p><a href="/">&larr; Project page</a> &middot; <a href="/model">Model details</a></p>
 <h1>Sample tests on real photos</h1>
 <p class="muted">The scanner's colour-image model, trained and tested on real rice-leaf field
 photos from {len(sets)} public datasets. Run on {_e(d["created"])}.</p>

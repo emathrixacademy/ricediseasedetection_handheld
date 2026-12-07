@@ -22,6 +22,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import model_page
 import samples_page
 import wiring
 
@@ -117,6 +118,12 @@ field. Two cameras photograph the leaf in colour and near-infrared, a microneedl
 H&#8322;O&#8322; and nitrate in the plant's sap, and AI on the scanner combines them into one
 diagnosis. No internet needed.</p>
 
+<h2>Model details</h2>
+<a class="big" href="/model">Open the model details</a>
+<div class="box">How the scanner's AI was built: architecture, framework, training, validation
+and testing split, epochs and optimizer, loss, data augmentation, conversion for the Hailo-8L,
+and whether each accuracy figure is from before or after deployment.</div>
+
 <h2>Sample tests on real photos</h2>
 <a class="big" href="/samples">Open the sample tests</a>
 <div class="box">The scanner's model trained and tested on real rice-leaf field photos: the
@@ -175,6 +182,7 @@ CSV for Excel.</div>
 <h2>All pages</h2><ul>
 <li><a href="/cad">Interactive 3D model of the scanner</a></li>
 <li><a href="/biosensor">3D biosensor</a></li>
+<li><a href="/model">Model details (model card)</a></li>
 <li><a href="/samples">Sample tests on real photos</a></li>
 <li><a href="/sim">Scanner simulation</a></li>
 <li><a href="/process">How it works</a></li>
@@ -484,6 +492,10 @@ class Handler(BaseHTTPRequestHandler):
                 ctype = {".png": "image/png", ".json": "application/json"}.get(
                     Path(name).suffix, "image/jpeg")
                 return self._send(200, f.read_bytes(), ctype)
+        if path == "/model":
+            return self._send(200, page("Rice Scanner Model Details", model_page.body(),
+                                        "How the rice scanner's AI model was trained and deployed.",
+                                        wide=True, extra=samples_page.SAMPLES_CSS))
         if path == "/advice":
             return self._send(200, advice_page())
         if path == "/advisory.json":

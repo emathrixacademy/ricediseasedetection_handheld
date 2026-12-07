@@ -133,6 +133,19 @@ CACHE = os.path.join(PUBLIC, "_cache512")
 # photos are pre-shrunk into CACHE, so loading in the main process is cheap.
 WORKERS = int(os.environ.get("SAMPLE_TESTS_WORKERS", "0"))
 SAMPLE_COUNT = 12
+# Recorded with every run (shown on the website's Model details page). Keep in step with
+# train() below and train_rgb.build_transforms().
+TRAINING = {
+    "framework": "PyTorch 2.10.0, torchvision 0.25.0 (Python 3.13)",
+    "pretrained": "ImageNet (torchvision MobileNet_V3_Small_Weights.DEFAULT); last layer replaced",
+    "optimizer": "AdamW, learning rate 0.001, weight decay 0.0001",
+    "schedule": "Cosine annealing over the epochs; the epoch with the best validation accuracy is kept",
+    "batch_size": 32,
+    "seed": 42,
+    "loss": "Cross-entropy, class-weighted (inverse class frequency)",
+    "augmentation": "Training only: horizontal flip (50%), vertical flip (20%), brightness +/-30%, contrast +/-20%, rotation up to +/-10 degrees, shift up to 10%; then resize to 224 x 224 and ImageNet mean/std normalisation. Validation and test: resize and normalise only.",
+    "split_rule": "Target 70 / 15 / 15 per dataset and class, by whole near-duplicate groups (difference hash): no leaf in two sets. Each dataset and class capped at 800 photos."
+}
 SURE_ABOVE = 0.9          # reading wording only
 SPOT_EVEN, SPOT_MILD = 0.15, 0.35   # VARI drop at the spot: wording only, not agronomic
 DUP_HAMMING = 6           # near-duplicate threshold, difference hash bits
@@ -523,6 +536,14 @@ def choose_samples(test_items, count):
 # --------------------------------------------------------------------------------------------
 
 
+def _framework():
+    import torch
+    import torchvision
+
+    return (f"PyTorch {torch.__version__.split('+')[0]}, torchvision "
+            f"{torchvision.__version__.split('+')[0]} (Python {sys.version.split()[0]})")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--sources", default=",".join(SOURCES))
@@ -629,7 +650,9 @@ def main():
         "split": split_info, "cap_per_source_class": args.cap,
         "model": {"architecture": "MobileNetV3-Small, ImageNet start, scanner training "
                                   "augmentations, class-weighted loss",
-                  "classes": CLASSES, "epochs": args.epochs, "input": "RGB 224 x 224"},
+                  "classes": CLASSES, "epochs": args.epochs, "input": "RGB 224 x 224",
+                  "version": os.path.basename(os.path.normpath(args.run)),
+                  "training": {**TRAINING, "framework": _framework()}},
         "test": test, "cross_dataset": cross, "shortcut_check": shortcut,
         "disabled_on_scanner": list(DISABLED_MODEL_CLASSES),
         "min_confidence": min_conf,
