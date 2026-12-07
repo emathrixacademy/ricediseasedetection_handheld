@@ -204,6 +204,9 @@ def card(lines, t, dur):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "docs" / "rice-scanner-demo.mp4"))
+    ap.add_argument("--scene-seconds", type=float, default=12.5,
+                    help="length of each scan; below 12.5 the scan plays faster")
+    ap.add_argument("--no-cards", action="store_true", help="leave out the title and closing cards")
     args = ap.parse_args()
     data = json.loads((SAMPLES / "samples.json").read_text(encoding="utf-8"))
     by_n = {s["n"]: s for s in data["samples"]}
@@ -221,10 +224,11 @@ def main():
              ("How a scan is processed", 36, INK),
              ("Demonstration with real model output on public test photos", 26, MUTED),
              (f"by {AUTHOR}", 30, INK)]
-    for i in range(int(4 * FPS)):
+    for i in range(0 if args.no_cards else int(4 * FPS)):
         emit(card(intro, i / FPS, 4))
 
-    SCENE = 12.5
+    SCENE, STORY = args.scene_seconds, 12.5   # scene timings below are written for 12.5 s
+    speed = STORY / SCENE
     for n, note in SCENES:
         s = by_n[n]
         nn = f"{n:02d}"
@@ -232,9 +236,9 @@ def main():
         index = Image.open(SAMPLES / f"sample_{nn}_index.png").convert("RGB")
         scr = Screens(s)
         for i in range(int(SCENE * FPS)):
-            t = i / FPS
+            t = i / FPS * speed
             f = frame_scene(s, scr, photo, index, t, note)
-            fade = min(ease(t / 0.35), ease((SCENE - t) / 0.35))
+            fade = min(ease(t / 0.35), ease((STORY - t) / 0.35))
             emit(f if fade >= 1 else Image.blend(Image.new("RGB", (W, H)), f, fade))
 
     outro = [("What this shows", 44, BRAND),
@@ -243,7 +247,7 @@ def main():
              ("Field accuracy is not measured yet: farm photos are being labelled,", 26, MUTED),
              ("then the scanner will be tested on its own captures.", 26, MUTED),
              (f"by {AUTHOR}", 28, INK)]
-    for i in range(int(7 * FPS)):
+    for i in range(0 if args.no_cards else int(7 * FPS)):
         emit(card(outro, i / FPS, 7))
 
     ff.stdin.close()
