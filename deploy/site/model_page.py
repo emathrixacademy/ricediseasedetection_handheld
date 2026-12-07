@@ -17,10 +17,10 @@ from samples_page import LABELS, SAMPLES_DIR
 # Hand-kept deployment status (update with each step).
 DEPLOYMENT = {
     "steps": [
-        ("Train in PyTorch", "done", "On a PC, from the public datasets (see below)."),
+        ("Train in PyTorch", "done", "On a PC, from the public datasets (section 3)."),
         ("Export to ONNX", "done",
-         "rgb_model.onnx, opset 18, with a file recording the class order. Hailo's compiler "
-         "must accept this opset; if not, export again at a lower opset."),
+         "rgb_model.onnx (ONNX opset 18), with a file recording the class order. If the Hailo "
+         "compiler does not accept opset 18, the model is exported again at a lower opset."),
         ("Compile to HEF for the Hailo-8L", "pending",
          "Hailo Dataflow Compiler: parse ONNX, INT8 quantisation calibrated on sample images, "
          "compile for Hailo-8L. Needs a Hailo Developer Zone account to download the compiler."),
@@ -30,6 +30,20 @@ DEPLOYMENT = {
     ],
     "scanner_photos": "Not started: needs labelled scans from the finished scanner (capture session).",
 }
+
+# Hand-kept: the team's own field data collection (photos stay private, only counts are shown).
+# The scanner_shows counts are the current model run on the photos before any labelling.
+FIELD_DATA = {
+    "collected_by": "Audrey Denise",
+    "photos": 505,
+    "scenes": 319,
+    "camera": "phone camera, whole plants in the field",
+    "labelled": False,
+    "scanner_shows": [("Healthy", 201), ("Rice blast", 227), ("Bacterial leaf blight", 49),
+                      ("Uncertain result", 28)],
+}
+
+PDF_NAME = "rice-scanner-model-details.pdf"
 
 ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight", "nitrogen_deficiency",
          "other_nutrient_deficiency"]
@@ -46,7 +60,31 @@ def _load(name: str) -> dict | None:
         return None
 
 
-def body() -> str:
+def _advisory_min_conf() -> float:
+    try:
+        return float(json.loads((SAMPLES_DIR.parent / "advisory.json").read_text(
+            encoding="utf-8"))["min_confidence"])
+    except (OSError, ValueError, KeyError):
+        return 0.5
+
+
+TERMS = [
+    ("Held-out test", "photos kept aside and never used in training, from the same datasets"),
+    ("Cross-dataset test", "photos from datasets the model never saw, taken with other cameras "
+     "and settings; closer to real use"),
+    ("Recall", "of the photos that truly have a condition, the share the model found"),
+    ("Precision", "of the photos the model gave a condition, the share that truly have it"),
+    ("F1 score", "the balance of precision and recall in one number"),
+    ("Transfer learning", "starting from a model already trained on general images (ImageNet) "
+     "and retraining it for rice"),
+    ("ONNX", "a standard model file format; the Raspberry Pi runs it with ONNX Runtime"),
+    ("HEF", "the model compiled for the Hailo-8L AI accelerator"),
+    ("INT8 quantisation", "storing the model's numbers as 8-bit integers so the Hailo-8L can run "
+     "it; accuracy must be re-checked afterwards"),
+]
+
+
+def body(for_pdf: bool = False) -> str:
     d = _load("samples.json")
     if not d:
         return "<h1>Model details</h1><p>No trained model has been published yet.</p>"
@@ -84,11 +122,30 @@ def body() -> str:
     nir_line = (f'A trial on the only public NoIR rice dataset scored {100 * nir["test"]["accuracy"]:.0f}% '
                 f'on an unseen capture day (chance level), so it is not used.' if nir else "")
     off_txt = ", ".join(LABELS.get(c, c) for c in off) or "none"
+    fd = FIELD_DATA
+    sc = (d.get("shortcut_check") or {}).get("held_out_pk")
+    shortcut = (f'<p><b>Shortcut check:</b> of {sc["photos"]} held-out phosphorus- or '
+                f'potassium-deficient photos, {sc["called_nitrogen_pct"]:.1f}% were wrongly called '
+                f'nitrogen deficiency. Within its training data the model tells nitrogen '
+                f'deficiency apart from other deficiencies; the cross-dataset test below shows '
+                f'this does not yet carry over to other cameras.</p>') if sc else ""
+    min_conf = 100 * _advisory_min_conf()
+    field_rows = "".join(f'<tr><td>{_e(a)}</td><td class="n">{b}</td></tr>'
+                         for a, b in fd["scanner_shows"])
+    pdf = "" if for_pdf else (f'<p class="noprint"><a class="big" href="/{PDF_NAME}" download>'
+                              f'Download as PDF</a></p>')
+    source = ('<p class="muted">From the project page: '
+              'https://ricediseasedetectionhandheld-production.up.railway.app/model. The citations '
+              'and licences of the public datasets are on its Sample tests page.</p>'
+              if for_pdf else "")
+    nav = "" if for_pdf else ('<p><a href="/">&larr; Project page</a> &middot; '
+                              '<a href="/samples">Sample tests</a></p>')
 
-    return f"""<p><a href="/">&larr; Project page</a> &middot; <a href="/samples">Sample tests</a></p>
+    return f"""{nav}
 <h1>Model details</h1>
 <p class="muted">Model card for the scanner's AI. Numbers are read from the training run's own
 records (model version {_e(m.get("version", ""))}).</p>
+{pdf}
 
 <h2>At a glance</h2>
 <div class="wrap"><table>
@@ -103,6 +160,8 @@ captures</td></tr>
 diagnosis.</td></tr>
 <tr><td>Biosensor</td><td><b>Not calibrated</b>; recorded but left out of the diagnosis</td></tr>
 <tr><td>Hailo-8L</td><td><b>HEF not compiled yet</b>; runs on the Pi 5 processor (ONNX)</td></tr>
+<tr><td>Own farm field photos</td><td><b>{fd["photos"]} photos collected</b> by
+{_e(fd["collected_by"])}; {"labelled" if fd["labelled"] else "being labelled by condition"}</td></tr>
 <tr><td>Training on scanner photos</td><td><b>{_e(DEPLOYMENT["scanner_photos"])}</b></td></tr>
 </table></div>
 
@@ -148,13 +207,38 @@ measured yet and must be re-tested after the HEF is compiled.</p>
 photos from datasets never seen in training)</span></div></div>
 <div class="wrap"><table><tr><th>Class (held-out test)</th><th class="n">Recall</th>
 <th class="n">Precision</th><th class="n">Photos</th></tr>{recall_rows}</table></div>
+{shortcut}
+<p>The scanner shows "Uncertain result" instead of a diagnosis when its confidence is below
+{min_conf:.0f}%.</p>
 <p>The cross-dataset score shows that the held-out score does not yet represent field
 performance: photos from an unfamiliar camera were often taken for a nutrient deficiency.
 Details and confusion matrices are on the <a href="/samples">Sample tests</a> page.</p>
 
+<h2>9. Own farm data collection</h2>
+<p>{fd["photos"]} rice plant photos (about {fd["scenes"]} different scenes) were collected in the
+farm field by <b>{_e(fd["collected_by"])}</b> ({_e(fd["camera"])}). They belong to the project and
+are kept private; only the counts are shown here.</p>
+<p>The photos are <b>not yet labelled</b> by condition, so they give no accuracy figure yet. As a
+first check, the current model was run on all of them. This is what the scanner would show:</p>
+<div class="wrap"><table style="max-width:360px"><tr><th>Scanner shows</th><th class="n">Photos</th></tr>
+{field_rows}</table></div>
+<p>Until the photos are labelled it is not known which of these answers are right, so this is an
+observation, not a result. One pattern is already clear: the model answered rice blast with close
+to 100% confidence on photos showing grain heads (panicles) and old yellowing leaves, which do not
+appear in its training photos. The public training photos are close-ups of single leaves, while the
+farm photos show whole plants in the field. Two conclusions: the scanner should be held close to one
+leaf, and the farm photos must be labelled by condition (ideally confirmed by an agriculturist) and
+added to training. They will then be used both to train the model and to test it on farm photos it
+never saw.</p>
+
 <h2>Final evaluation plan</h2>
 <p>The final accuracy will be measured after deployment on the scanner, on a held-out test set
 captured with the scanner's own cameras, and reported per class as precision, recall and F1 score
-with a confusion matrix.</p>
+with a confusion matrix. The test photos will include farm photos collected by
+{_e(fd["collected_by"])}, labelled by condition.</p>
+
+<h2>Terms used</h2>
+<div class="wrap"><table>{"".join(f"<tr><td><b>{_e(a)}</b></td><td>{_e(b)}</td></tr>" for a, b in TERMS)}</table></div>
+{source}
 <p class="muted" style="margin-top:2em">eMathrix Technologies &middot; Rice Plant Health Scanner
 research prototype</p>"""

@@ -496,6 +496,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, page("Rice Scanner Model Details", model_page.body(),
                                         "How the rice scanner's AI model was trained and deployed.",
                                         wide=True, extra=samples_page.SAMPLES_CSS))
+        if path == f"/{model_page.PDF_NAME}":
+            f = HERE / model_page.PDF_NAME
+            if f.is_file():
+                return self._send(200, f.read_bytes(), "application/pdf",
+                                  {"Content-Disposition":
+                                   f'attachment; filename="{model_page.PDF_NAME}"'})
+        if path == "/model-print":   # what scripts/make_model_pdf.py prints
+            return self._send(200, page("Rice Scanner Model Details", model_page.body(for_pdf=True),
+                                        wide=True, extra=samples_page.SAMPLES_CSS))
         if path == "/advice":
             return self._send(200, advice_page())
         if path == "/advisory.json":
