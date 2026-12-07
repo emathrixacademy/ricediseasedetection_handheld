@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import make_demo_video as demo  # noqa: E402
 from pi5.comms.uart_bridge import UARTBridge  # noqa: E402
+from pi5.ai.dpv_features import extract_features  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
 font, ease = demo.font, demo.ease
@@ -51,7 +52,7 @@ def photo_box(img, src, box, t_scan=None):
     return px, py, p.width, p.height
 
 
-def frame(s, photo, index, curve, t, note):
+def frame(s, photo, index, curve, t, note, re_v=1.65):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, W, 44), fill=(40, 34, 12))
@@ -84,7 +85,7 @@ def frame(s, photo, index, curve, t, note):
     d.text((710, 978), "NoIR captures are labelled.", font=font(20), fill=MUTED)
 
     # 3. AI result
-    panel(d, (1200, 70, 1880, 560), "AI model (MobileNetV3-Small)")
+    panel(d, (1200, 70, 1880, 560), "Detection model (MobileNetV3-Small)")
     probs = s["probabilities"]
     other = max(0.0, 1 - sum(probs.get(c, 0) for c in SHOWN))
     rows = [(demo.LABEL[c], probs.get(c, 0), COL[c]) for c in SHOWN] + [("Not one of these", other, MUTED)]
@@ -107,11 +108,12 @@ def frame(s, photo, index, curve, t, note):
         d.text((1858, 462), "Correct" if ok else "Wrong", font=font(26, True),
                fill=BRAND if ok else BAD, anchor="ra")
 
-    # 4. Biosensor (simulated) + advice
-    panel(d, (1200, 580, 1530, 1040), "Biosensor")
-    d.text((1222, 618), "SIMULATED: not calibrated", font=font(17, True), fill=WARN)
-    gx0, gy0, gw, gh = 1222, 660, 290, 200
+    # 4. Biosensor: what the three microneedle electrodes measured (simulated until calibrated)
+    panel(d, (1200, 580, 1530, 1040), "Biosensor electrodes")
+    d.text((1222, 632), "SIMULATED: not calibrated yet", font=font(16, True), fill=WARN)
+    gx0, gy0, gw, gh = 1236, 664, 276, 116
     d.line((gx0, gy0, gx0, gy0 + gh, gx0 + gw, gy0 + gh), fill=MUTED, width=2)
+    d.text((gx0 + gw // 2, gy0 + gh + 14), "E (V)  -0.2 ... +0.6", font=font(14), fill=MUTED, anchor="mm")
     v = [p["v"] for p in curve]; i_ = [p["i"] for p in curve]
     lo, hi = min(i_) - 0.2, max(i_) + 0.3
     n = int(len(curve) * ease((t - 1.0) / 3.0))
@@ -119,10 +121,20 @@ def frame(s, photo, index, curve, t, note):
         pts = [(gx0 + (a - v[0]) / (v[-1] - v[0]) * gw, gy0 + gh - (b - lo) / (hi - lo) * gh)
                for a, b in zip(v[:n], i_[:n])]
         d.line(pts, fill=BRAND, width=3)
-    d.text((1222, 875), "H2O2 voltammetry", font=font(19), fill=MUTED)
-    d.text((1222, 900), "-0.2 to +0.6 V", font=font(19), fill=MUTED)
-    d.text((1222, 935), "Left out of the diagnosis", font=font(19), fill=MUTED)
-    d.text((1222, 960), "until calibrated", font=font(19), fill=MUTED)
+    feats = extract_features(curve, polarity=1)
+    rows = [("Analyte", "H2O2 (DPV)"),
+            ("WE peak current", f"{feats['peak_height_ua']:.2f} uA"),
+            ("Peak potential (WE-RE)", f"{feats['peak_voltage_v']:+.2f} V"),
+            ("RE / virtual ground", f"{re_v:.3f} V"),
+            ("CE", "drives cell current"),
+            ("Signal / noise", f"{feats['snr']:.0f}")]
+    for k, (a, b) in enumerate(rows):
+        if t < 4.0 + k * 0.25:
+            break
+        y = 812 + k * 36
+        d.text((1222, y), a, font=font(17), fill=MUTED)
+        d.text((1512, y), b, font=font(17, True), fill=INK, anchor="ra")
+    d.text((1222, 1018), "Not yet used in the diagnosis", font=font(15), fill=MUTED)
 
     panel(d, (1550, 580, 1880, 1040), "What to do")
     if t >= 6.2:
@@ -175,7 +187,7 @@ def main():
         curve = UARTBridge.mock_curve("H2O2", rng=random.Random(100 + n))
         for i in range(int(args.seconds * FPS)):
             t = i / FPS * speed
-            f = frame(s, photo, index, curve, t, note)
+            f = frame(s, photo, index, curve, t, note, re_v=1.65 + 0.004 * ((n * 7) % 5 - 2))
             a = min(1.0, ease(t / 0.3), ease((STORY - t) / 0.3))
             ff.stdin.write((f if a >= 1 else Image.blend(Image.new("RGB", (W, H)), f, a)).tobytes())
     ff.stdin.close(); ff.wait()
