@@ -31,6 +31,7 @@ SOURCE = {"paddy_doctor": "Paddy Doctor", "sethy_india": "Sethy et al.",
 # (sample number, note). The last one is a real mistake of the model.
 SCENES = [(10, None), (3, None), (5, None),
           (1, "The model is not always right: this leaf is labelled healthy in its dataset.")]
+AUTHOR = "Audrey Denise L. Magsino"
 BANNER = "DEMONSTRATION  |  real model output on public test photos  |  not footage of the device"
 
 
@@ -219,7 +220,7 @@ def main():
     intro = [("Rice Plant Health Scanner", 64, BRAND),
              ("How a scan is processed", 36, INK),
              ("Demonstration with real model output on public test photos", 26, MUTED),
-             ("eMathrix Technologies", 24, MUTED)]
+             (f"by {AUTHOR}", 30, INK)]
     for i in range(int(4 * FPS)):
         emit(card(intro, i / FPS, 4))
 
@@ -240,7 +241,8 @@ def main():
              (f"Held-out test: {acc:.1%} on photos from the training datasets", 30, INK),
              (f"Cross-dataset test: {cross:.1%} on photos from other cameras", 30, INK),
              ("Field accuracy is not measured yet: farm photos are being labelled,", 26, MUTED),
-             ("then the scanner will be tested on its own captures.", 26, MUTED)]
+             ("then the scanner will be tested on its own captures.", 26, MUTED),
+             (f"by {AUTHOR}", 28, INK)]
     for i in range(int(7 * FPS)):
         emit(card(outro, i / FPS, 7))
 

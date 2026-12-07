@@ -184,7 +184,7 @@ def main():
            ("screens and AI results are the scanner's real software", 28, INK),
            (f"AI: {acc:.1%} held-out test, {cross:.1%} on other cameras; field test in progress", 24, MUTED),
            ("Biosensor shown with simulated data until calibrated", 24, MUTED),
-           ("eMathrix Technologies", 24, MUTED)]
+           (f"Video by {demo.AUTHOR}", 32, INK)]
     ff = writer(OUT / "end_card.mp4", demo.W, demo.H)
     for i in range(int(6 * FPS)):
         ff.stdin.write(demo.card(end, i / FPS, 6).tobytes())
