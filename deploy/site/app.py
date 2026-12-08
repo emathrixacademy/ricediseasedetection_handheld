@@ -112,19 +112,10 @@ def home() -> str:
     wiring_cards = "".join(_card(f"/wiring#{a}", t, "") for a, t, *_ in wiring.sections())
     return page("Rice Plant Health Scanner", f"""<h1>Rice Plant Health Scanner</h1>
 <p class="muted">Built by eMathrix Technologies{version}</p>
-<p class="note"><b>Research prototype.</b> A handheld scanner that checks a rice plant in the
-field. Two cameras photograph the leaf in colour and near-infrared, a microneedle biosensor reads
-H&#8322;O&#8322; and nitrate in the plant's sap, and AI on the scanner combines them into one
-diagnosis. No internet needed.</p>
-
 <h2>Demo video</h2>
 <video controls preload="metadata" playsinline style="width:100%;border-radius:12px;background:#000"
 src="/{VIDEO_NAME}"></video>
 <a class="big" href="/{VIDEO_NAME}?download=1" download>Download the video (MP4, 46 seconds)</a>
-<div class="box">Video by Audrey Denise L. Magsino. The opening shot is a concept visualisation
-of the scanner in the field. The results screens show the scanner's real AI output on public
-test photos, including one mistake. The biosensor curve is simulated until the biosensor is
-calibrated, and the NIR model is not trained yet.</div>
 
 <h2>Model details</h2>
 <a class="big" href="/model">Open the model details</a>
