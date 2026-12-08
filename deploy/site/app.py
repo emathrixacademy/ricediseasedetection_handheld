@@ -27,6 +27,8 @@ import wiring
 HERE = Path(__file__).resolve().parent
 COMMIT = os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:7]
 ADVISORY_JSON = HERE / "advisory.json"   # copy of pi5/advisory.json (a test checks)
+VIDEO_NAME = "rice-scanner-video.mp4"
+VIDEO = HERE / "media" / VIDEO_NAME
 PAGES = {"/cad": "cad.html", "/biosensor": "biosensor.html", "/sim": "sim.html"}
 FAVICON = (b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 3C9 9 6 15 6 '
            b'20a10 10 0 0 0 20 0c0-5-3-11-10-17z" fill="#1f7a4a"/></svg>')
@@ -114,6 +116,15 @@ def home() -> str:
 field. Two cameras photograph the leaf in colour and near-infrared, a microneedle biosensor reads
 H&#8322;O&#8322; and nitrate in the plant's sap, and AI on the scanner combines them into one
 diagnosis. No internet needed.</p>
+
+<h2>Demo video</h2>
+<video controls preload="metadata" playsinline style="width:100%;border-radius:12px;background:#000"
+src="/{VIDEO_NAME}"></video>
+<a class="big" href="/{VIDEO_NAME}?download=1" download>Download the video (MP4, 46 seconds)</a>
+<div class="box">Video by Audrey Denise L. Magsino. The opening shot is a concept visualisation
+of the scanner in the field. The results screens show the scanner's real AI output on public
+test photos, including one mistake. The biosensor curve is simulated until the biosensor is
+calibrated, and the NIR model is not trained yet.</div>
 
 <h2>Model details</h2>
 <a class="big" href="/model">Open the model details</a>
@@ -392,6 +403,47 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
+    def _send_video(self, query: str) -> None:
+        """Serve the demo video with byte ranges, which phones need to play and seek it."""
+        size = VIDEO.stat().st_size
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range", "")
+        if rng.startswith("bytes="):
+            a, _, b = rng[6:].split(",")[0].partition("-")
+            try:
+                if a:
+                    start, end = int(a), (min(int(b), size - 1) if b else size - 1)
+                else:
+                    start = max(0, size - int(b))
+            except ValueError:
+                start, end = 0, size - 1
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            status = 206
+        self.send_response(status)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if "download" in urllib.parse.parse_qs(query):
+            self.send_header("Content-Disposition", f'attachment; filename="{VIDEO_NAME}"')
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        with VIDEO.open("rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                chunk = f.read(min(1 << 16, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
     def _route(self) -> None:
         path = urllib.parse.urlparse(self.path).path.rstrip("/") or "/"
         if path == "/health":
@@ -422,6 +474,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, page("Rice Scanner Model Details", model_page.body(),
                                         "How the rice scanner's AI model was trained and deployed.",
                                         wide=True, extra=samples_page.SAMPLES_CSS))
+        if path == f"/{VIDEO_NAME}" and VIDEO.is_file():
+            return self._send_video(urllib.parse.urlparse(self.path).query)
         if path == f"/{model_page.PDF_NAME}":
             f = HERE / model_page.PDF_NAME
             if f.is_file():
