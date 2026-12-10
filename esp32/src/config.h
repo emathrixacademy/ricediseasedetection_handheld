@@ -42,6 +42,61 @@
 // ----- ADS1115 ALERT/RDY -----
 #define ADS_ALERT_PIN     35
 
+// ----- 2.4" ILI9341 TFT on VSPI -----
+// VSPI is otherwise unused by the potentiostat, so the display costs no
+// analog pins. Verified on the bench 2026-12-10: with CS on GPIO5 the
+// controller reads back power 0x9C, pixfmt 0x05, selfdiag 0xC0 at 1, 4 and
+// 10 MHz alike.
+//
+// CS on GPIO5 is a strapping pin and must be HIGH at boot. It has an internal
+// pull-up and the ILI9341's CS is a high-impedance input, so the panel does
+// not pull it down. If the ESP32 stops booting with the panel attached, CS is
+// the first thing to suspect.
+//
+// DC and RESET must NOT sit on GPIO16/17: those are UART2 to the Pi, and the
+// display would cost the entire link. They are on 25/26 instead.
+//
+// TFT_BENCH_WIRING swaps DC/RESET back to 16/17 for a bare ESP32 with no Pi
+// attached, which is how this panel was first proven working. Select it with
+// the esp32dev_bench environment; never build the handheld with it.
+#define TFT_CS_PIN        5
+#define TFT_SCK_PIN       18     // VSPI SCK, shared
+#define TFT_MOSI_PIN      23     // VSPI MOSI, shared
+#define TFT_MISO_PIN      19     // VSPI MISO -- needed to read the panel back
+#ifdef TFT_BENCH_WIRING
+  #define TFT_DC_PIN      16     // bench only: clashes with UART2 RX
+  #define TFT_RST_PIN     17     // bench only: clashes with UART2 TX
+#else
+  #define TFT_DC_PIN      25
+  #define TFT_RST_PIN     26
+#endif
+#define TFT_SPI_HZ        10000000  // 10 MHz: verified stable on jumper wires
+// 240 x 320 PORTRAIT. The window cut in the handheld's shell is taller than
+// it is wide, so the panel is mounted upright and the two landscape rotations
+// (1 and 3) put every line of text on its side no matter how the device is
+// held. Rotation 0 is this same portrait upside down; 2 is the one that reads
+// correctly with the buttons at the bottom, confirmed against the assembled
+// device on 2026-12-10.
+//
+// Send R0..R3 over USB serial to try the others live -- the footer prints the
+// number in use -- rather than rebuilding to find out.
+#define TFT_ROTATION      2
+
+// Screen geometry. The layout has to fit 240 px in portrait, not the 320 px a
+// landscape panel gives, so the value column moves left and the footer is
+// abbreviated; at 320 px both get the extra room back.
+#define TFT_NARROW_PX     280    // below this width, use the tight layout
+
+// A healthy ILI9341 answers these. selfDiag 0xC0 is the controller's own
+// self-test passing; pixelFmt 0x05 is 16 bits per pixel. powerMode is checked
+// by its top bit (booster on) rather than an exact match, because the lower
+// bits legitimately differ with sleep/partial/normal mode.
+#define TFT_EXPECT_SELFDIAG   0xC0
+#define TFT_EXPECT_PIXFMT     0x05
+
+// How long the Pi may stay silent before the display calls the link stale.
+#define PI_LINK_STALE_MS      5000
+
 // ----- I2C device addresses -----
 #define MCP4725_ADDR      0x60
 #define ADS1115_ADDR      0x49

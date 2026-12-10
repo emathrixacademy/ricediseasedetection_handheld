@@ -73,6 +73,49 @@ Pin-by-pin wiring for the Raspberry Pi 5 + ESP32 handheld rice disease scanner.
 | GPIO27 | 220Ω → LED anode | Cathode → GND |
 | 3.3V | MCP4725 / ADS1115 / MCP6004 VDD | Analog supply |
 
+### 3a. TFT on the ESP32 instead of the Pi (alternative)
+
+The display does not have to hang off the Pi. Driving it from the ESP32 frees
+SPI0 on the Pi and removes the backlight high-side switch, because an ESP32 pin
+can source the panel's LED current directly. VSPI is otherwise unused by the
+potentiostat.
+
+| TFT pin | ESP32 | Notes |
+|---------|-------|-------|
+| VCC | 3V3 | Not the `LED` pin — separate |
+| GND | Common GND | Shared |
+| CS | GPIO5 | VSPI CS. Strapping pin, needs to be HIGH at boot; the ILI9341's CS is a high-impedance input, so it does not pull it down |
+| SDI (MOSI) | GPIO23 | VSPI MOSI |
+| SCK | GPIO18 | VSPI SCK |
+| SDO (MISO) | GPIO19 | Not needed to draw, but **wire it** — it is the only way to read the chip ID and tell a dead panel from a dead wire |
+| DC / RS | GPIO25 | **Not GPIO16** — that is UART2 RX to the Pi |
+| RESET | GPIO26 | **Not GPIO17** — that is UART2 TX to the Pi |
+| LED | 3V3 | Or a free GPIO through 100 Ω if dimming is wanted |
+| T_CLK, T_CS, T_DIN, T_DO, T_IRQ | — | Touch, leave open |
+
+> **Verified on the bench, 2026-12-10.** With `CS` on GPIO5 the controller
+> answers identically at 1, 4 and 10 MHz:
+>
+> ```
+> power 0x9C   madctl 0x48   pixfmt 0x05   selfdiag 0xC0
+> ```
+>
+> `pixfmt 0x05` is 16 bits per pixel, `selfdiag 0xC0` is the ILI9341 self-test
+> passing, and `power 0x9C` is booster on, sleep out, normal mode, display on.
+>
+> **The chip select is what makes or breaks this.** A panel whose `CS` is wired
+> to one pin while the firmware drives another is indistinguishable from a dead
+> panel: the backlight lights, every other line is perfect, and the controller
+> never reads a single command because it is never selected. Driving GPIO4 on
+> the same harness returned `0xFF` across the board. If the screen is white,
+> check `CS` before suspecting the panel, the SPI driver or the wiring as a
+> whole.
+>
+> **GPIO16 and GPIO17 are UART2 to the Pi.** They work for DC and RESET on a
+> bare ESP32 with nothing else attached, which is how this was first proven, but
+> putting the TFT there in the handheldgun costs the entire Pi link. Use GPIO25
+> and GPIO26.
+
 ---
 
 ## 4. POTENTIOSTAT (Analog Front End)

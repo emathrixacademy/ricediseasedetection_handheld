@@ -15,6 +15,7 @@
 #include "buttons.h"
 #include "led.h"
 #include "uart_comm.h"
+#include "display.h"
 
 // ----- Global subsystem instances -----
 ADCReader    adc;
@@ -22,6 +23,7 @@ Potentiostat potentiostat(adc);
 Buttons      buttons;
 Led          led;
 UartComm     uart;
+Display      display;
 
 // ----- Analog front-end readiness -----
 // Latched at boot. A failed ADC or DAC init must never present as a healthy
@@ -53,8 +55,11 @@ static void handleScan(const DPVProfile& profile) {
     if (r.ok) {
         uart.sendBiosensor(r.analyte, r.status, r.peakCurrentUA,
                            r.peakVoltageV, r.reVoltageV, r.rawJson);
+        display.showScan(r.analyte, r.status, r.peakCurrentUA,
+                         r.peakVoltageV, r.reVoltageV);
     } else {
         uart.sendError("DPV_FAILED");
+        display.showFault("DPV sweep failed");
     }
 }
 
@@ -68,7 +73,9 @@ static void dispatch(const String& cmd) {
         if (!adcReady) {
             uart.sendError("AFE_NOT_READY:ADC_INIT");
         } else {
-            uart.sendBattery(adc.readBattery());
+            const float v = adc.readBattery();
+            uart.sendBattery(v);
+            display.setBattery(v, true);
         }
     } else if (cmd == "CMD:LED:ON") {
         led.on();
@@ -86,6 +93,7 @@ static void dispatch(const String& cmd) {
         } else {
             uart.sendStatusDegraded(afeFaultReason());
         }
+        display.showStatus();
     } else {
         uart.sendError("UNKNOWN_CMD");
     }
@@ -97,7 +105,19 @@ void setup() {
     Serial.println("[BOOT] Rice disease scanner controller starting...");
 
     // UART link to the Raspberry Pi.
+    //
+    // On the bench rig the TFT's DC and RESET sit on GPIO16/17, which ARE
+    // UART2. Starting UART2 there puts the serial peripheral and the display
+    // driver on the same two pins, both claiming them through the GPIO matrix.
+    // It happens to work -- display.begin() runs last and wins -- but it is
+    // two subsystems fighting over a wire, so the bench build simply does not
+    // start the link it has no pins for.
+#ifdef TFT_BENCH_WIRING
+    Serial.println("[BOOT] bench wiring: UART2 not started, GPIO16/17 are the "
+                   "TFT's DC and RESET. No link to the Pi in this build.");
+#else
     uart.begin();
+#endif
 
     // I2C bus for DAC and ADC.
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQ_HZ);
@@ -121,6 +141,25 @@ void setup() {
     buttons.begin();
     led.begin();
 
+    // Operator display. A dead panel does NOT degrade the device: the handheld
+    // still measures and still answers the Pi, which owns the data. So this is
+    // reported on the console and nowhere else -- but it is reported with the
+    // register values, not as a bare "failed", because the difference between
+    // 0xFF (nothing on MISO) and a wrong selfdiag is the difference between
+    // chasing a wire and chasing a panel.
+    if (display.begin()) {
+        Serial.println("[BOOT] TFT verified: " + display.diagnostic());
+        display.showBoot();
+    } else {
+        Serial.println("[WARN] TFT did not verify: " + display.diagnostic());
+        Serial.println("[WARN]   all 0x00/0xFF means no answer at all. Check CS"
+                       " (GPIO" + String(TFT_CS_PIN) + ") before the panel:"
+                       " an unselected controller reads exactly like a dead one.");
+        Serial.println("[WARN]   reads also need the SDO/MISO wire on GPIO"
+                       + String(TFT_MISO_PIN) + ".");
+    }
+    display.setAfe(adcReady, dacReady);
+
     if (afeReady) {
         Serial.println("[BOOT] Ready.");
     } else {
@@ -130,6 +169,10 @@ void setup() {
         uart.sendStatusDegraded(afeFaultReason());
         led.blink();
     }
+
+    // Leave the status screen up: on a handheld in a field this is the only
+    // thing that says whether the device is fit to take a reading.
+    display.showStatus();
 }
 
 void loop() {
@@ -147,9 +190,51 @@ void loop() {
     // 2. Handle any incoming UART command.
     String cmd = uart.readCommand();
     if (cmd.length() > 0) {
+        display.notePiMessage();
         dispatch(cmd);
     }
 
-    // 3. Keep the non-blocking LED blink running.
+    // 3. Console commands over USB, for bench work.
+    //
+    // Only one so far: R0..R3 turns the display. Which rotation reads the
+    // right way up depends on how the panel is mounted in the shell, and
+    // nothing in the firmware can work that out -- so rather than guess and
+    // reflash, turn it live, read the number off the footer, and set
+    // TFT_ROTATION to whichever one looked right.
+    if (Serial.available()) {
+        String line = Serial.readStringUntil('\n');
+        line.trim();
+        line.toUpperCase();
+        if (line.length() == 2 && line[0] == 'R' &&
+            line[1] >= '0' && line[1] <= '3') {
+            const uint8_t r = line[1] - '0';
+            display.setRotation(r);
+            Serial.println("[TFT] rotation " + String(r) +
+                           (display.ready() ? "" : " (panel not verified, "
+                                                   "nothing drawn)"));
+        } else if (line.length() > 0) {
+            Serial.println("[CON] unknown: '" + line + "'. Try R0, R1, R2, R3.");
+        }
+    }
+
+    // 4. Keep the non-blocking LED blink running.
     led.update();
+
+    // 5. Read the battery on our own schedule.
+    //
+    // Nothing else does: CMD:BATTERY only arrives when the Pi asks, so a
+    // handheld out in a field with the Pi asleep would show "--" for the
+    // whole session while the cell quietly ran down. The display is the only
+    // battery gauge the device has, so it has to take its own readings.
+    static uint32_t lastBattMs = 0;
+    if (adcReady && (lastBattMs == 0 || millis() - lastBattMs > 10000)) {
+        lastBattMs = millis();
+        display.setBattery(adc.readBattery(), true);
+    }
+
+    // 6. Repaint whatever went stale -- the Pi-link age and the battery.
+    //    Rate-limited and change-gated inside tick(), so this is cheap and
+    //    the rows update themselves once the Pi stops answering or the cell
+    //    drops, which is the failure an operator needs to see unprompted.
+    display.tick();
 }
