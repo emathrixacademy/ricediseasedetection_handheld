@@ -53,9 +53,6 @@ public:
     // CMD:STATUS. Safe to call whether or not the panel answered.
     String  diagnostic() const;
 
-    // The same thing trimmed to fit a 240 px portrait screen.
-    String  diagnosticShort() const;
-
     // ----- screens -----
     void showBoot();
     void showStatus();
@@ -76,8 +73,15 @@ public:
 
 private:
     void drawFrame(const char* title);
-    void drawRow(int16_t y, const char* label, const String& value, uint16_t colour);
-    void drawRow(int16_t y, const char* label, const char* value, uint16_t colour);
+
+    // One card: small grey label, large value, optional detail line. Clears
+    // its own band, so a single card can be repainted without redrawing the
+    // screen -- which is what keeps the battery and link cards from flickering
+    // once a second.
+    void drawCard(uint8_t index, const char* label, const String& value,
+                  uint16_t colour, const String& detail = "");
+    void drawFooter(const String& text);
+
     void drawBatteryRow();
     void drawPiLinkRow();
 

@@ -71,21 +71,15 @@
   #define TFT_RST_PIN     26
 #endif
 #define TFT_SPI_HZ        10000000  // 10 MHz: verified stable on jumper wires
-// 240 x 320 PORTRAIT. The window cut in the handheld's shell is taller than
-// it is wide, so the panel is mounted upright and the two landscape rotations
-// (1 and 3) put every line of text on its side no matter how the device is
-// held. Rotation 0 is this same portrait upside down; 2 is the one that reads
-// correctly with the buttons at the bottom, confirmed against the assembled
-// device on 2026-12-10.
+// 240 x 320 PORTRAIT: 240 px across, 320 down. The window cut in the shell is
+// taller than it is wide, so the panel is mounted upright; rotation 0 is the
+// same portrait upside down, and 1 and 3 are the landscape pair, which put
+// every line on its side here. 2 is the one that reads correctly with the
+// buttons at the bottom, checked against the assembled device.
 //
-// Send R0..R3 over USB serial to try the others live -- the footer prints the
-// number in use -- rather than rebuilding to find out.
+// Send R0..R3 over USB serial to try the others live rather than rebuilding
+// to find out.
 #define TFT_ROTATION      2
-
-// Screen geometry. The layout has to fit 240 px in portrait, not the 320 px a
-// landscape panel gives, so the value column moves left and the footer is
-// abbreviated; at 320 px both get the extra room back.
-#define TFT_NARROW_PX     280    // below this width, use the tight layout
 
 // A healthy ILI9341 answers these. selfDiag 0xC0 is the controller's own
 // self-test passing; pixelFmt 0x05 is 16 bits per pixel. powerMode is checked

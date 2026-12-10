@@ -6,23 +6,65 @@
 // than "idle" -- the failure that cost a day was invisible precisely because
 // white is what an unwritten ILI9341 shows.
 static const uint16_t C_BG      = ILI9341_BLACK;
-static const uint16_t C_BAR     = 0x001F;   // deep blue header
+static const uint16_t C_BAR     = 0x018C;   // dark slate header
+static const uint16_t C_RULE    = 0x2124;   // hairline under the header
 static const uint16_t C_TEXT    = ILI9341_WHITE;
 static const uint16_t C_LABEL   = 0x8410;   // grey
 static const uint16_t C_OK      = 0x07E0;   // green
 static const uint16_t C_WARN    = 0xFD20;   // amber
 static const uint16_t C_FAULT   = 0xF800;   // red
 
-static const int16_t ROW_H  = 26;
-static const int16_t ROW_0  = 52;
+// ----- layout -------------------------------------------------------------
+//
+// The first version packed four label/value rows into the top 160 px of a
+// 320 px portrait screen and left the bottom half empty, which reads as a
+// device that has crashed halfway through drawing. This one is built the
+// other way round: three cards share whatever height is left between the
+// header and the footer, so the screen is full at 240 x 320 and still fits
+// 320 x 240 if the panel is ever mounted on its side.
+//
+// Each card is a label in small grey type with the value in large type under
+// it, and an optional detail line under that. A value you can read at arm's
+// length matters more here than fitting more of them on: this is the only
+// thing the handheld can tell its operator.
 
-// Where the value column starts. At size 2 a character is 12 px wide, so the
-// longest label ("  ADC/DAC", 9 characters from x=8) ends at 116 px and the
-// longest value ("0x49/0x60", 9 characters) needs 108 px after it. On a 240 px
-// portrait screen those only both fit if the column starts at 120; on a 320 px
-// landscape one there is room to let it breathe.
-static int16_t valueX(int16_t screenWidth) {
-    return screenWidth < TFT_NARROW_PX ? 120 : 150;
+static const int16_t MARGIN    = 12;
+static const int16_t HEADER_H  = 38;
+static const int16_t FOOTER_H  = 16;
+static const int16_t CARDS     = 3;
+
+struct Layout {
+    int16_t cardY0, cardH, footerY;
+    uint8_t titleSize, labelSize, valueSize;
+    int16_t valueDy, detailDy;      // offsets from the top of a card
+};
+
+// Type is sized to the card, not fixed. A character is 6 px wide and 8 tall
+// per size step, so a size-4 value is 24 x 32 px: "WAITING" comes to 168 px,
+// inside the 240 a portrait screen gives, and a card needs about 76 px of
+// height to carry a label, that value and a detail line underneath. Portrait
+// hands each card 83 px, so it gets the large type; a shorter card steps down
+// rather than overlapping its neighbour.
+static Layout layoutFor(int16_t w, int16_t h) {
+    Layout L;
+    L.footerY = h - FOOTER_H + 4;
+    const int16_t top   = HEADER_H + 10;
+    const int16_t avail = (h - FOOTER_H - 6) - top;
+    L.cardH   = avail / CARDS;
+    L.cardY0  = top;
+
+    if (L.cardH >= 76 && w >= 220) {
+        L.labelSize = 2; L.valueSize = 4;
+    } else if (L.cardH >= 56 && w >= 220) {
+        L.labelSize = 1; L.valueSize = 3;
+    } else {
+        L.labelSize = 1; L.valueSize = 2;
+    }
+    L.titleSize = (w >= 220) ? 3 : 2;
+
+    L.valueDy  = L.labelSize * 8 + 6;
+    L.detailDy = L.valueDy + L.valueSize * 8 + 6;
+    return L;
 }
 
 Display::Display()
@@ -65,7 +107,7 @@ void Display::setRotation(uint8_t r) {
     if (!ready_) return;
     tft_.setRotation(rotation_);
     // The old frame is still in memory under the new geometry, so repaint.
-    // Force the self-updating rows to redraw too by clearing what we believe
+    // Force the self-updating cards to redraw too by clearing what we believe
     // is already on the glass.
     drawnBattVolts_ = -1.0f;
     drawnPiLink_    = "";
@@ -81,42 +123,57 @@ String Display::diagnostic() const {
     return String(buf);
 }
 
-String Display::diagnosticShort() const {
-    // The full line is 53 characters, which at 6 px each runs off a 240 px
-    // portrait screen. madctl is the one value that says nothing about health,
-    // so it is what gets dropped.
-    char buf[48];
-    snprintf(buf, sizeof(buf), "pwr 0x%02X pix 0x%02X diag 0x%02X",
-             powerMode_, pixelFmt_, selfDiag_);
-    return String(buf);
-}
-
 // ----- drawing helpers ----------------------------------------------------
 
 void Display::drawFrame(const char* title) {
+    const Layout L = layoutFor(tft_.width(), tft_.height());
     tft_.fillScreen(C_BG);
-    tft_.fillRect(0, 0, tft_.width(), 34, C_BAR);
+    tft_.fillRect(0, 0, tft_.width(), HEADER_H, C_BAR);
+    tft_.drawFastHLine(0, HEADER_H, tft_.width(), C_RULE);
     tft_.setTextColor(C_TEXT);
-    tft_.setTextSize(2);
-    tft_.setCursor(8, 9);
+    tft_.setTextSize(L.titleSize);
+    tft_.setCursor(MARGIN, (HEADER_H - L.titleSize * 8) / 2);
     tft_.print(title);
 }
 
-void Display::drawRow(int16_t y, const char* label, const String& value,
-                      uint16_t colour) {
-    tft_.fillRect(0, y - 2, tft_.width(), ROW_H, C_BG);
-    tft_.setTextSize(2);
+// One card: small grey label, large value under it, optional detail under
+// that. Clears its own band first so a card can be repainted on its own
+// without touching the rest of the screen.
+void Display::drawCard(uint8_t index, const char* label, const String& value,
+                       uint16_t colour, const String& detail) {
+    const Layout L = layoutFor(tft_.width(), tft_.height());
+    const int16_t y = L.cardY0 + index * L.cardH;
+
+    // Clear to within 2 px of the next card. The detail line sits low in a
+    // short card, and a band that stopped 4 px earlier left its bottom two
+    // rows of pixels behind on every repaint.
+    tft_.fillRect(0, y, tft_.width(), L.cardH - 2, C_BG);
+
+    tft_.setTextSize(L.labelSize);
     tft_.setTextColor(C_LABEL);
-    tft_.setCursor(8, y);
+    tft_.setCursor(MARGIN, y);
     tft_.print(label);
+
+    tft_.setTextSize(L.valueSize);
     tft_.setTextColor(colour);
-    tft_.setCursor(valueX(tft_.width()), y);
+    tft_.setCursor(MARGIN, y + L.valueDy);
     tft_.print(value);
+
+    if (detail.length()) {
+        tft_.setTextSize(1);
+        tft_.setTextColor(C_LABEL);
+        tft_.setCursor(MARGIN, y + L.detailDy);
+        tft_.print(detail);
+    }
 }
 
-void Display::drawRow(int16_t y, const char* label, const char* value,
-                      uint16_t colour) {
-    drawRow(y, label, String(value), colour);
+void Display::drawFooter(const String& text) {
+    const Layout L = layoutFor(tft_.width(), tft_.height());
+    tft_.fillRect(0, L.footerY - 2, tft_.width(), FOOTER_H, C_BG);
+    tft_.setTextSize(1);
+    tft_.setTextColor(C_LABEL);
+    tft_.setCursor(MARGIN, L.footerY);
+    tft_.print(text);
 }
 
 // ----- state --------------------------------------------------------------
@@ -142,16 +199,21 @@ void Display::showBoot() {
     if (!ready_) return;
     onStatusScreen_ = false;
     tft_.fillScreen(C_BG);
+
+    const int16_t mid = tft_.height() / 2;
     tft_.setTextColor(C_TEXT);
-    tft_.setTextSize(3);
-    tft_.setCursor(10, 70);
-    tft_.print("RICEBOT");
-    tft_.setTextSize(2);
+    tft_.setTextSize(4);
+    tft_.setCursor(MARGIN, mid - 46);
+    tft_.print("RICE");
+    tft_.setCursor(MARGIN, mid - 10);
+    tft_.print("BOT");
+
+    tft_.setTextSize(1);
     tft_.setTextColor(C_LABEL);
-    tft_.setCursor(10, 110);
-    tft_.print("EMX-2026-02");
-    tft_.setCursor(10, 140);
-    tft_.print("starting...");
+    tft_.setCursor(MARGIN, mid + 34);
+    tft_.print("EMX-2026-RICEBOT-02");
+    tft_.setCursor(MARGIN, mid + 48);
+    tft_.print("starting");
 }
 
 void Display::showStatus() {
@@ -159,78 +221,75 @@ void Display::showStatus() {
     drawFrame("STATUS");
     onStatusScreen_ = true;
 
+    // Card 0: the analog front end. Name the half that failed -- "FAULT"
+    // alone sends someone probing the whole analog board.
     const bool afe = adcOk_ && dacOk_;
-    drawRow(ROW_0 + 0 * ROW_H, "Front end",
-            afe ? "READY" : "FAULT", afe ? C_OK : C_FAULT);
+    String detail;
+    if (afe)                     detail = "ADS1115 0x49   MCP4725 0x60";
+    else if (!adcOk_ && !dacOk_) detail = "ADS1115 and MCP4725 missing";
+    else if (!adcOk_)            detail = "ADS1115 missing";
+    else                         detail = "MCP4725 missing";
 
-    // Name the half that failed: "FAULT" alone sends someone probing the
-    // whole analog board.
-    if (!afe) {
-        String which;
-        if (!adcOk_ && !dacOk_) which = "ADC+DAC";
-        else if (!adcOk_)       which = "ADS1115";
-        else                    which = "MCP4725";
-        drawRow(ROW_0 + 1 * ROW_H, "  failed", which, C_FAULT);
-    } else {
-        drawRow(ROW_0 + 1 * ROW_H, "  ADC/DAC", "0x49/0x60", C_LABEL);
-    }
+    drawCard(0, "FRONT END", afe ? "READY" : "FAULT",
+             afe ? C_OK : C_FAULT, detail);
 
     drawBatteryRow();
     drawPiLinkRow();
 
-    // Footer: the panel's own read-back, plus the rotation currently in use so
-    // the number that looks right can simply be read off the glass.
-    tft_.setTextSize(1);
-    tft_.setTextColor(C_LABEL);
-    tft_.setCursor(8, tft_.height() - 14);
-    tft_.print("rot ");
-    tft_.print(rotation_);
-    tft_.print("  ");
-    tft_.print(tft_.width() < TFT_NARROW_PX ? diagnosticShort() : diagnostic());
+    // The register read-back used to live here. It belongs in the boot log,
+    // not on a device carried into a field: once the panel has verified, the
+    // numbers say nothing an operator can act on, and if it has not verified
+    // nothing is drawn at all -- so they could never be read when they
+    // mattered. Serial keeps them; the glass gets the device name.
+    drawFooter("EMX-2026-RICEBOT-02");
 }
 
 void Display::drawBatteryRow() {
-    const int16_t y = ROW_0 + 2 * ROW_H;
     if (!battValid_) {
         // No reading is not 0.00 V. Saying so keeps a dead ADC, or a device
         // nobody has asked for a battery reading yet, from presenting as a
         // flat cell.
-        drawRow(y, "Battery", "--", C_LABEL);
+        drawCard(1, "BATTERY", "--", C_LABEL, "no reading yet");
     } else {
         char b[12];
         snprintf(b, sizeof(b), "%.2f V", battVolts_);
         // 3.7 V LiPo: below 3.4 V it is nearly empty.
-        drawRow(y, "Battery", b,
-                battVolts_ < 3.40f ? C_FAULT
-                                   : (battVolts_ < 3.60f ? C_WARN : C_OK));
+        const bool low  = battVolts_ < 3.40f;
+        const bool mid  = battVolts_ < 3.60f;
+        drawCard(1, "BATTERY", b,
+                 low ? C_FAULT : (mid ? C_WARN : C_OK),
+                 low ? "nearly empty" : (mid ? "getting low" : ""));
     }
     drawnBattVolts_ = battVolts_;
     drawnBattValid_ = battValid_;
 }
 
 void Display::drawPiLinkRow() {
-    const int16_t y = ROW_0 + 3 * ROW_H;
-    String value;
+    String value, detail;
     uint16_t colour;
 
     if (!piSeen_) {
-        value  = "waiting";
+        value  = "WAITING";
+        detail = "no message from the Pi yet";
         colour = C_WARN;
     } else {
         const uint32_t age = millis() - piLastMs_;
         if (age > PI_LINK_STALE_MS) {
-            char s[16];
-            snprintf(s, sizeof(s), "%lus quiet", (unsigned long)(age / 1000));
-            value  = s;
+            char s[24];
+            snprintf(s, sizeof(s), "quiet for %lus",
+                     (unsigned long)(age / 1000));
+            value  = "QUIET";
+            detail = s;
             colour = C_WARN;
         } else {
-            value  = "up";
+            value  = "UP";
+            detail = "";
             colour = C_OK;
         }
     }
 
-    drawRow(y, "Pi link", value, colour);
-    drawnPiLink_ = value;
+    drawCard(2, "PI LINK", value, colour, detail);
+    drawnPiLink_ = value + detail;
 }
 
 void Display::tick() {
@@ -238,25 +297,27 @@ void Display::tick() {
     if (millis() - lastTickMs_ < 1000) return;
     lastTickMs_ = millis();
 
-    // Battery: only repaint on a real change, so the row is not rewritten
+    // Battery: only repaint on a real change, so the card is not rewritten
     // every second over an unchanged value.
     if (battValid_ != drawnBattValid_ ||
         fabsf(battVolts_ - drawnBattVolts_) > 0.01f) {
         drawBatteryRow();
     }
 
-    // Pi link: the text itself carries the age, so compare the text.
+    // Pi link: the detail line carries the age, so compare value and detail
+    // together.
     String want;
     if (!piSeen_) {
-        want = "waiting";
+        want = "WAITINGno message from the Pi yet";
     } else {
         const uint32_t age = millis() - piLastMs_;
         if (age > PI_LINK_STALE_MS) {
-            char s[16];
-            snprintf(s, sizeof(s), "%lus quiet", (unsigned long)(age / 1000));
-            want = s;
+            char s[24];
+            snprintf(s, sizeof(s), "quiet for %lus",
+                     (unsigned long)(age / 1000));
+            want = String("QUIET") + s;
         } else {
-            want = "up";
+            want = "UP";
         }
     }
     if (want != drawnPiLink_) {
@@ -271,38 +332,47 @@ void Display::showScan(const String& analyte, const String& status,
     onStatusScreen_ = false;
     drawFrame("SCAN RESULT");
 
-    drawRow(ROW_0 + 0 * ROW_H, "Analyte", analyte, C_TEXT);
-
-    // A sweep that saturated or found no signal is not a measurement. Colour
-    // and word both say so, so nobody writes down a peak from a flat curve.
+    // A sweep that saturated or found no signal is not a measurement. The
+    // status rides with the analyte and the peak is withheld, so nobody
+    // writes down a number taken off a flat curve.
     const bool valid = (status == "OK");
-    drawRow(ROW_0 + 1 * ROW_H, "Status", status, valid ? C_OK : C_WARN);
+    drawCard(0, "ANALYTE", analyte, C_TEXT,
+             valid ? "sweep valid" : status);
 
-    char v[16];
+    char v[24];
     if (valid) {
         snprintf(v, sizeof(v), "%.2f uA", peakCurrentUA);
-        drawRow(ROW_0 + 2 * ROW_H, "Peak", v, C_TEXT);
-        snprintf(v, sizeof(v), "%.3f V", peakVoltageV);
-        drawRow(ROW_0 + 3 * ROW_H, "at E", v, C_TEXT);
+        char d[24];
+        snprintf(d, sizeof(d), "at E = %.3f V", peakVoltageV);
+        drawCard(1, "PEAK CURRENT", v, C_TEXT, d);
     } else {
-        drawRow(ROW_0 + 2 * ROW_H, "Peak", "--", C_LABEL);
-        drawRow(ROW_0 + 3 * ROW_H, "at E", "--", C_LABEL);
+        drawCard(1, "PEAK CURRENT", "--", C_LABEL, "no valid peak");
     }
 
     snprintf(v, sizeof(v), "%.3f V", reVoltageV);
-    drawRow(ROW_0 + 4 * ROW_H, "RE", v, C_LABEL);
+    drawCard(2, "REFERENCE", v, C_LABEL, "RE vs working electrode");
+
+    drawFooter("EMX-2026-RICEBOT-02");
 }
 
 void Display::showFault(const String& reason) {
     if (!ready_) return;
     onStatusScreen_ = false;
     tft_.fillScreen(C_BG);
-    tft_.fillRect(0, 0, tft_.width(), 34, C_FAULT);
+    const Layout L = layoutFor(tft_.width(), tft_.height());
+    tft_.fillRect(0, 0, tft_.width(), HEADER_H, C_FAULT);
     tft_.setTextColor(C_TEXT);
-    tft_.setTextSize(2);
-    tft_.setCursor(8, 9);
+    tft_.setTextSize(L.titleSize);
+    tft_.setCursor(MARGIN, (HEADER_H - L.titleSize * 8) / 2);
     tft_.print("FAULT");
+
+    // The reason is free text of unknown length, so it stays at size 2: at
+    // 12 px a character a 240 px screen holds 19 of them, and a fault message
+    // that runs off the edge is worse than a small one.
+    tft_.setTextSize(2);
     tft_.setTextColor(C_TEXT);
-    tft_.setCursor(8, 60);
+    tft_.setCursor(MARGIN, HEADER_H + 30);
     tft_.print(reason);
+
+    drawFooter("EMX-2026-RICEBOT-02");
 }
