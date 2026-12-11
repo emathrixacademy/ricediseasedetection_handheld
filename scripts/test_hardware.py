@@ -121,8 +121,30 @@ def _afe_hint(reason):
 
 
 def check_tft():
-    """2.4" ILI9341 TFT on SPI0: the SPI device exists and a test screen draws."""
+    """2.4" ILI9341 TFT: a test screen draws (on the ESP32 or on the Pi's SPI0)."""
     import os
+    from pi5 import config
+    if config.LCD_TARGET == "esp32":
+        # The panel is on the ESP32: send a test screen over UART. The ESP32
+        # verifies the panel itself at boot and prints the result on its USB
+        # console ("[BOOT] TFT verified" or "[WARN] TFT did not verify").
+        try:
+            from pi5.comms import UARTBridge
+            from pi5.display import LCDDriver
+        except Exception as exc:  # noqa: BLE001
+            report("TFT (ESP32)", SKIP, f"driver import failed: {exc}")
+            return
+        bridge = UARTBridge()
+        lcd = LCDDriver(uart=bridge)
+        lcd.init()
+        if lcd.mock:
+            report("TFT (ESP32)", SKIP, "no UART link to the ESP32")
+            return
+        lcd.show_status({"self-test": "TFT OK", "link": "Pi -> ESP32 UART"})
+        report("TFT (ESP32)", PASS, "test screen sent -- check the panel shows it")
+        print("    panel blank? check the ESP32 boot log for the TFT read-back")
+        bridge.close()
+        return
     if not os.path.exists("/dev/spidev0.0"):
         report("TFT (SPI0)", SKIP,
                "/dev/spidev0.0 missing -- enable SPI: sudo raspi-config nonint do_spi 0")

@@ -1,12 +1,20 @@
-"""2.4" ILI9341 TFT (240 x 320, SPI0) driver for the handheld scanner.
+"""2.4" ILI9341 TFT (240 x 320) driver for the handheld scanner.
 
-Every screen is drawn into a Pillow image first and then pushed to the panel
-with luma.lcd. Without the panel (no luma / spidev / lgpio, e.g. on a laptop)
+Where the panel is depends on ``config.LCD_TARGET``:
+
+* ``esp32`` (the handheld as built): the panel is wired to the ESP32. Each
+  screen is sent over UART as one ``CMD:SHOW`` line and the ESP32 draws it.
+  The Pillow preview below is still drawn, for tests, videos and debugging.
+* ``pi``: the panel is on the Pi's SPI0 and the Pillow image is pushed to it
+  with luma.lcd.
+
+Every screen is drawn into a Pillow image first; on the ``pi`` target it is
+then pushed to the panel with luma.lcd. Without the panel (no luma / spidev / lgpio, e.g. on a laptop)
 the driver runs as a mock: it still draws the same image, saves it to
 ``config.LCD_PREVIEW_PATH`` and prints a text summary, and flags itself via
 ``self.mock``.
 
-Wiring (Pi 5, BCM numbering):
+Wiring for the ``pi`` target (Pi 5, BCM numbering):
     VCC  -> 3.3 V (pin 1)         GND   -> common GND
     SDI  -> GPIO10 MOSI (pin 19)  SCK   -> GPIO11 SCLK (pin 23)
     CS   -> GPIO8 CE0  (pin 24)   DC    -> GPIO25 (pin 22)
@@ -99,16 +107,29 @@ def _wrap(draw, text, font, width):
 class LCDDriver:
     """High-level screens for the 2.4\" TFT (240 x 320 portrait by default)."""
 
-    def __init__(self):
+    def __init__(self, uart=None):
         self.width = LCD_WIDTH
         self.height = LCD_HEIGHT
-        self.mock = not _LCD_AVAILABLE
+        self.target = config.LCD_TARGET
+        self.uart = uart           # UARTBridge, for the esp32 target
+        if self.target == "esp32":
+            # Nothing reaches the glass without a real serial link.
+            self.mock = uart is None or bool(getattr(uart, "mock", True))
+        else:
+            self.mock = not _LCD_AVAILABLE
         self._device = None
         self.battery_v = None      # shown in the header when known
         self.last_image = None     # the most recent frame, for tests/preview
 
     def init(self):
         """Initialise the panel. Safe to call once at startup."""
+        if self.target == "esp32":
+            if self.mock:
+                print("[LCDDriver:mock] screen is on the ESP32 but there is no UART "
+                      f"link; preview at {config.LCD_PREVIEW_PATH}")
+            else:
+                print("[LCDDriver] screen is on the ESP32; screens go over UART")
+            return
         if self.mock:
             print("[LCDDriver:mock] init (240x320 TFT, preview at "
                   f"{config.LCD_PREVIEW_PATH})")
@@ -187,8 +208,30 @@ class LCDDriver:
                    font=_font(13), fill=(20, 16, 0), anchor="mm")
         return img, d
 
+    def _send(self, screen, fields=()):
+        """esp32 target: send one screen over UART. Never raises."""
+        if self.target != "esp32" or self.uart is None:
+            return
+        try:
+            self.uart.show(screen, fields)
+        except Exception as exc:
+            print(f"[LCDDriver] could not send {screen} screen: "
+                  f"{type(exc).__name__}: {exc}")
+
+    @staticmethod
+    def _tone(accent):
+        return {BRAND: "G", WARN: "Y", BAD: "R"}.get(accent, "N")
+
     def _show(self, img, summary):
         self.last_image = img
+        if self.target == "esp32" and not self.mock:
+            # The ESP32 drew it; keep the preview for debugging, quietly.
+            try:
+                os.makedirs(os.path.dirname(config.LCD_PREVIEW_PATH) or ".", exist_ok=True)
+                img.save(config.LCD_PREVIEW_PATH)
+            except Exception:
+                pass
+            return
         if self.mock or self._device is None:
             path = config.LCD_PREVIEW_PATH
             try:
@@ -205,6 +248,7 @@ class LCDDriver:
     def clear(self):
         """Blank the screen."""
         img = Image.new("RGB", (self.width, self.height), (0, 0, 0))
+        self._send("HOME")
         self._show(img, "clear")
 
     def show_status(self, status):
@@ -219,6 +263,8 @@ class LCDDriver:
             y += 50
             if y > self.height - 60:
                 break
+        self._send("STATUS", ["RICE SCANNER"] +
+                   [f"{k}={v}" for k, v in status.items()])
         self._show(img, "status " + ", ".join(f"{k}={v}" for k, v in status.items()))
 
     def show_result(self, diagnosis, confidence, mock=False, details=None):
@@ -251,6 +297,9 @@ class LCDDriver:
             d.text((self.width - 12, y), str(v), font=_font(13), fill=INK,
                    anchor="ra")
             y += 22
+        self._send("RESULT", [label, round(conf * 100), self._tone(accent),
+                              int(bool(mock))] +
+                   [f"{k}={v}" for k, v in (details or {}).items()])
         self._show(img, f"result {diagnosis} {conf:.1%}" + (" [SIM]" if mock else ""))
 
     def show_warning(self, title, message):
@@ -260,6 +309,7 @@ class LCDDriver:
         for line in _wrap(d, message, _font(18), self.width - 24)[:8]:
             d.text((12, y), line, font=_font(18), fill=INK)
             y += 26
+        self._send("WARNING", [title, message])
         self._show(img, f"warning {title}: {message}")
 
     def show_advice(self, advice, mock=False):
@@ -292,6 +342,9 @@ class LCDDriver:
         if not advice.get("reviewed"):
             d.text((self.width // 2, bottom + 12), "Draft advice - not yet reviewed",
                    font=_font(11), fill=MUTED, anchor="mm")
+        self._send("ADVICE", [advice["title"], self._tone(accent),
+                              int(bool(advice.get("reviewed"))), int(bool(mock))] +
+                   list(advice["actions"]))
         self._show(img, f"advice {advice['title']}: " + "; ".join(advice["actions"]))
 
 

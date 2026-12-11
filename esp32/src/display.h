@@ -60,6 +60,19 @@ public:
                   float peakCurrentUA, float peakVoltageV, float reVoltageV);
     void showFault(const String& reason);
 
+    // ----- screens the Pi sends over UART (CMD:SHOW:...) -----
+    // The Pi owns the cameras, the AI and the advice, so it decides what the
+    // operator sees after a scan; these only draw it. tone is one of
+    // 'G' (green), 'Y' (amber), 'R' (red), 'N' (neutral). sim marks a screen
+    // built from simulated data, which must never look like a real reading.
+    void showPiStatus(const String& title, const String keys[],
+                      const String values[], uint8_t n);
+    void showPiResult(const String& label, int percent, char tone, bool sim,
+                      const String keys[], const String values[], uint8_t n);
+    void showPiAdvice(const String& title, char tone, bool reviewed, bool sim,
+                      const String actions[], uint8_t n);
+    void showPiWarning(const String& title, const String& message);
+
     // ----- state the status screen draws -----
     void setAfe(bool adcOk, bool dacOk);
     void setBattery(float volts, bool valid);
@@ -81,6 +94,15 @@ private:
     void drawCard(uint8_t index, const char* label, const String& value,
                   uint16_t colour, const String& detail = "");
     void drawFooter(const String& text);
+
+    // Header bar in a given colour, title in dark or light text to match.
+    void drawHeader(const String& title, uint16_t bar, uint16_t ink);
+    // Word-wraps text at the given size inside [x, width - MARGIN]; returns
+    // the y under the last line drawn. Stops at maxLines or at yMax.
+    int16_t printWrapped(const String& text, int16_t x, int16_t y,
+                         uint8_t size, uint16_t colour, uint8_t maxLines,
+                         int16_t yMax);
+    void drawSimBanner();
 
     void drawBatteryRow();
     void drawPiLinkRow();

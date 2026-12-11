@@ -9,6 +9,8 @@ Pi -> ESP32:
     CMD:LED:ON | CMD:LED:OFF | CMD:LED:BLINK
     CMD:BATTERY
     CMD:STATUS
+    CMD:SHOW:<screen>:<field>|<field>|...   (draw a screen on the ESP32's TFT;
+        see format_show() -- no reply unless malformed: ERR:BAD_SHOW)
 
 ESP32 -> Pi:
     DATA:BIOSENSOR:<analyte>:<status>:<peak_ua>,<peak_v>,<re_v>,<raw_json>
@@ -27,6 +29,7 @@ import collections
 import json
 import random
 import time
+import unicodedata
 
 try:
     import serial  # type: ignore
@@ -36,6 +39,43 @@ except Exception:
     _SERIAL_AVAILABLE = False
 
 from .. import config
+
+
+# The ESP32 drops a line longer than 512 bytes, so a screen is capped below it.
+SHOW_MAX_LEN = 480
+SHOW_SCREENS = ("STATUS", "RESULT", "ADVICE", "WARNING", "HOME")
+
+
+def show_text(value, limit=120):
+    """Plain ASCII for the ESP32's built-in font, with no field separators.
+
+    Accents are folded (e.g. "e" for an accented e) rather than dropped;
+    '|' and newlines would split a field, so they become '/' and a space.
+    """
+    text = unicodedata.normalize("NFKD", str(value))
+    text = text.encode("ascii", "ignore").decode("ascii")
+    text = text.replace("|", "/")
+    text = " ".join(text.split())      # newlines and runs of spaces -> one space
+    return text[:limit]
+
+
+def format_show(screen, fields=()):
+    """Build a ``CMD:SHOW:<screen>:<f1>|<f2>|...`` line (no newline).
+
+    Trailing fields are dropped until the line fits ``SHOW_MAX_LEN``, so a long
+    advice list loses its last actions rather than the whole screen.
+    """
+    screen = str(screen).upper()
+    if screen not in SHOW_SCREENS:
+        raise ValueError(f"unknown screen: {screen}")
+    if screen == "HOME":
+        return "CMD:SHOW:HOME"
+    parts = [show_text(f) for f in fields]
+    line = f"CMD:SHOW:{screen}:" + "|".join(parts)
+    while len(line) > SHOW_MAX_LEN and len(parts) > 1:
+        parts.pop()
+        line = f"CMD:SHOW:{screen}:" + "|".join(parts)
+    return line[:SHOW_MAX_LEN]
 
 
 class UARTBridge:
@@ -241,6 +281,12 @@ class UARTBridge:
         if state not in ("ON", "OFF", "BLINK"):
             raise ValueError(f"invalid LED state: {state}")
         self.send_command(f"CMD:LED:{state}")
+        if self.mock:
+            self._last_cmd = ""
+
+    def show(self, screen, fields=()):
+        """Draw a screen on the ESP32's TFT. Fire-and-forget: no reply."""
+        self.send_command(format_show(screen, fields))
         if self.mock:
             self._last_cmd = ""
 

@@ -104,6 +104,13 @@ BATTERY_POLL_S = 60          # how often the Pi asks the ESP32 for the voltage
 # GPIO pin configuration (BCM numbering)
 # ---------------------------------------------------------------------------
 
+# Where the 2.4" TFT is wired. "esp32" (the handheld as built): the panel hangs
+# off the ESP32's VSPI and the Pi sends each screen over UART as a CMD:SHOW
+# line (see pi5/comms/uart_bridge.py and esp32/src/uart_comm.h). "pi": the
+# older wiring below, with the panel on the Pi's SPI0.
+LCD_TARGET = os.getenv("LCD_TARGET", "esp32").lower()
+
+# LCD_TARGET=pi only:
 # 2.4" TFT, ILI9341 controller, 240 x 320, on hardware SPI0 (write-only).
 # VCC -> 3.3 V (pin 1), GND -> GND, SDI/MOSI -> GPIO10 (pin 19),
 # SCK -> GPIO11 (pin 23), CS -> GPIO8/CE0 (pin 24), DC -> GPIO25 (pin 22),

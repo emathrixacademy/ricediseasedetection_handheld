@@ -9,6 +9,15 @@
 // Pi -> ESP32 commands:
 //   CMD:SCAN (= CMD:SCAN:H2O2), CMD:SCAN:NO3, CMD:LED:ON, CMD:LED:OFF, CMD:LED:BLINK, CMD:BATTERY, CMD:STATUS
 //
+// Pi -> ESP32 screens (the TFT is on the ESP32; the Pi decides what it shows).
+// Fields are separated by '|'; text is plain ASCII with no '|' or newline.
+// No reply unless the line is malformed (ERR:BAD_SHOW).
+//   CMD:SHOW:STATUS:<title>|<key>=<value>|...
+//   CMD:SHOW:RESULT:<label>|<percent 0-100>|<tone G|Y|R|N>|<sim 0|1>|<key>=<value>|...
+//   CMD:SHOW:ADVICE:<title>|<tone>|<reviewed 0|1>|<sim 0|1>|<action>|<action>|...
+//   CMD:SHOW:WARNING:<title>|<message>
+//   CMD:SHOW:HOME            (back to the ESP32's own status screen)
+//
 // ESP32 -> Pi responses:
 //   DATA:BIOSENSOR:<analyte>:<status>:<peak_current_ua>,<peak_voltage_v>,<re_voltage_v>,<raw_json>
 //       analyte H2O2 | NO3, status OK | SATURATED | NO_SIGNAL

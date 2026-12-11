@@ -29,31 +29,14 @@ Pin-by-pin wiring for the Raspberry Pi 5 + ESP32 handheld rice disease scanner.
 | PCIe (M.2 x1) | Hailo-8L AI HAT | AI accelerator |
 | CSI0 | RGB Camera Module 3 | Visible imaging |
 | CSI1 | NoIR Camera Module 3 | NIR imaging |
-| GPIO10 (MOSI, pin 19) | TFT SDI (MOSI) | SPI0 data |
-| GPIO11 (SCLK, pin 23) | TFT SCK | SPI0 clock |
-| GPIO8 (CE0, pin 24) | TFT CS | SPI0 chip select |
-| GPIO25 (pin 22) | TFT DC | Data / command |
-| GPIO24 (pin 18) | TFT RESET | Reset |
-| GPIO18 (pin 12) | Backlight switch gate (see below) | Backlight on/off, PWM |
-| 3.3V (pin 1) | TFT VCC | Panel power |
 | GPIO14 (TXD) | ESP32 GPIO16 (RX2) | UART TX |
 | GPIO15 (RXD) | ESP32 GPIO17 (TX2) | UART RX |
 | GND | Common GND | **SHARED — CRITICAL** |
 
-> **Display: 2.4" TFT, ILI9341 controller, 240 × 320, on SPI0.** Leave SDO/MISO and
-> the touch pins (T_CLK, T_CS, T_DIN, T_DO, T_IRQ) unconnected. **Do not wire the
-> TFT's LED pin to GPIO18 directly**: the backlight draws 30–60 mA and a Pi GPIO pin
-> may source about 16 mA. Switch the LED pin from 3.3 V with a high-side switch:
->
-> ```
-> 3.3V ── AO3401 P-MOSFET source;  drain ── TFT LED pin
-> AO3401 gate ── 10 kΩ ── 3.3V            (off by default)
-> AO3401 gate ── 2N7002 N-MOSFET drain;  2N7002 source ── GND
-> 2N7002 gate ── 100 Ω ── GPIO18;        2N7002 gate ── 100 kΩ ── GND
-> ```
->
-> GPIO18 high = backlight on (PWM on GPIO18 dims it). If dimming is not needed,
-> tie the LED pin straight to 3.3 V instead.
+> **The TFT is not on the Pi.** It is wired to the ESP32 (section 3a), and the Pi
+> sends each screen over the UART link. The older wiring with the TFT on the Pi's
+> SPI0 (CS GPIO8, DC GPIO25, RESET GPIO24) is still supported with `LCD_TARGET=pi`
+> (see `pi5/config.py`), but it is not how the handheld is built.
 
 ---
 
@@ -73,9 +56,9 @@ Pin-by-pin wiring for the Raspberry Pi 5 + ESP32 handheld rice disease scanner.
 | GPIO27 | 220Ω → LED anode | Cathode → GND |
 | 3.3V | MCP4725 / ADS1115 / MCP6004 VDD | Analog supply |
 
-### 3a. TFT on the ESP32 instead of the Pi (alternative)
+### 3a. TFT display (on the ESP32: the handheld as built)
 
-The display does not have to hang off the Pi. Driving it from the ESP32 frees
+The display hangs off the ESP32, not the Pi. Driving it from the ESP32 frees
 SPI0 on the Pi and removes the backlight high-side switch, because an ESP32 pin
 can source the panel's LED current directly. VSPI is otherwise unused by the
 potentiostat.
@@ -92,6 +75,24 @@ potentiostat.
 | RESET | GPIO26 | **Not GPIO17** — that is UART2 TX to the Pi |
 | LED | 3V3 | Or a free GPIO through 100 Ω if dimming is wanted |
 | T_CLK, T_CS, T_DIN, T_DO, T_IRQ | — | Touch, leave open |
+
+**What the screen shows.** The ESP32 draws its own status screen (front end,
+battery, Pi link) and the biosensor sweep result. Everything after that comes
+from the Pi, which runs the cameras, the AI and the advice: it sends each screen
+as one UART line and the ESP32 draws it.
+
+| Pi → ESP32 line | Screen |
+|-----------------|--------|
+| `CMD:SHOW:STATUS:<title>\|<key>=<value>\|…` | Progress / status (e.g. measuring, about 20 s) |
+| `CMD:SHOW:RESULT:<label>\|<percent>\|<tone>\|<sim>\|<key>=<value>\|…` | Diagnosis, confidence bar, details |
+| `CMD:SHOW:ADVICE:<title>\|<tone>\|<reviewed>\|<sim>\|<action>\|…` | "What to do" list |
+| `CMD:SHOW:WARNING:<title>\|<message>` | Warning, e.g. low battery |
+| `CMD:SHOW:HOME` | Back to the ESP32's status screen |
+
+`tone` is `G`, `Y`, `R` or `N` (green, amber, red, grey). `sim` = 1 adds the
+"SIMULATED - not a reading" banner. Text is plain ASCII; the Pi strips `|` and
+keeps each line under 480 bytes. The ESP32 sends no reply unless a line is
+malformed (`ERR:BAD_SHOW`).
 
 > **Verified on the bench, 2026-12-10.** With `CS` on GPIO5 the controller
 > answers identically at 1, 4 and 10 MHz:

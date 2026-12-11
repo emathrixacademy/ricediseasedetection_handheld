@@ -63,9 +63,74 @@ static void handleScan(const DPVProfile& profile) {
     }
 }
 
+// ----- screens the Pi sends (CMD:SHOW:...) -----
+//
+// Fields are separated by '|'. The Pi strips '|' and newlines out of the text
+// it sends, so a field never contains one. No reply is sent: a screen is not
+// a measurement, and an extra line would land in the middle of whatever the
+// Pi is waiting for next.
+static const uint8_t SHOW_MAX_FIELDS = 12;
+
+static uint8_t splitFields(const String& s, String out[], uint8_t maxOut) {
+    uint8_t n = 0;
+    int start = 0;
+    while (n < maxOut) {
+        const int bar = s.indexOf('|', start);
+        out[n++] = (bar < 0) ? s.substring(start) : s.substring(start, bar);
+        if (bar < 0) break;
+        start = bar + 1;
+    }
+    return n;
+}
+
+// "key=value" -> key, value. A field without '=' is all value.
+static void splitPair(const String& f, String& k, String& v) {
+    const int eq = f.indexOf('=');
+    if (eq < 0) { k = ""; v = f; return; }
+    k = f.substring(0, eq);
+    v = f.substring(eq + 1);
+}
+
+static void handleShow(const String& rest) {
+    String f[SHOW_MAX_FIELDS];
+    String keys[SHOW_MAX_FIELDS], values[SHOW_MAX_FIELDS];
+
+    if (rest == "HOME") {
+        display.showStatus();
+    } else if (rest.startsWith("STATUS:")) {
+        // CMD:SHOW:STATUS:<title>|<key>=<value>|...
+        const uint8_t n = splitFields(rest.substring(7), f, SHOW_MAX_FIELDS);
+        uint8_t m = 0;
+        for (uint8_t i = 1; i < n; i++, m++) splitPair(f[i], keys[m], values[m]);
+        display.showPiStatus(f[0], keys, values, m);
+    } else if (rest.startsWith("RESULT:")) {
+        // CMD:SHOW:RESULT:<label>|<percent>|<tone>|<sim 0/1>|<key>=<value>|...
+        const uint8_t n = splitFields(rest.substring(7), f, SHOW_MAX_FIELDS);
+        if (n < 4) { uart.sendError("BAD_SHOW"); return; }
+        uint8_t m = 0;
+        for (uint8_t i = 4; i < n; i++, m++) splitPair(f[i], keys[m], values[m]);
+        display.showPiResult(f[0], f[1].toInt(), f[2].length() ? f[2][0] : 'N',
+                             f[3] == "1", keys, values, m);
+    } else if (rest.startsWith("ADVICE:")) {
+        // CMD:SHOW:ADVICE:<title>|<tone>|<reviewed 0/1>|<sim 0/1>|<action>|...
+        const uint8_t n = splitFields(rest.substring(7), f, SHOW_MAX_FIELDS);
+        if (n < 4) { uart.sendError("BAD_SHOW"); return; }
+        display.showPiAdvice(f[0], f[1].length() ? f[1][0] : 'N', f[2] == "1",
+                             f[3] == "1", &f[4], n - 4);
+    } else if (rest.startsWith("WARNING:")) {
+        // CMD:SHOW:WARNING:<title>|<message>
+        const uint8_t n = splitFields(rest.substring(8), f, 2);
+        display.showPiWarning(f[0], n > 1 ? f[1] : String(""));
+    } else {
+        uart.sendError("BAD_SHOW");
+    }
+}
+
 // Dispatch a single command line from the Pi.
 static void dispatch(const String& cmd) {
-    if (cmd == "CMD:SCAN" || cmd == "CMD:SCAN:H2O2") {
+    if (cmd.startsWith("CMD:SHOW:")) {
+        handleShow(cmd.substring(9));
+    } else if (cmd == "CMD:SCAN" || cmd == "CMD:SCAN:H2O2") {
         handleScan(DPV_H2O2);
     } else if (cmd == "CMD:SCAN:NO3") {
         handleScan(DPV_NO3);

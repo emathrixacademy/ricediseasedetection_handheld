@@ -96,7 +96,7 @@ class RiceScanner:
 
         # Comms + display
         self.uart = UARTBridge() if UARTBridge else None
-        self.lcd = LCDDriver() if LCDDriver else None
+        self.lcd = LCDDriver(uart=self.uart) if LCDDriver else None
         if self.lcd:
             self.lcd.init()
 

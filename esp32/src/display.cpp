@@ -376,3 +376,163 @@ void Display::showFault(const String& reason) {
 
     drawFooter("EMX-2026-RICEBOT-02");
 }
+
+// ----- screens sent by the Pi --------------------------------------------
+//
+// The Pi runs the cameras, the AI and the advice table, so after a scan it is
+// the Pi that knows what to show. It sends each screen as one CMD:SHOW line
+// (see uart_comm.h); these functions only lay it out. Text arrives as plain
+// ASCII, already trimmed by the Pi to fit the 512-byte line limit.
+
+static uint16_t toneColour(char tone) {
+    switch (tone) {
+        case 'G': return C_OK;
+        case 'Y': return C_WARN;
+        case 'R': return C_FAULT;
+        default:  return C_LABEL;
+    }
+}
+
+void Display::drawHeader(const String& title, uint16_t bar, uint16_t ink) {
+    const Layout L = layoutFor(tft_.width(), tft_.height());
+    tft_.fillScreen(C_BG);
+    tft_.fillRect(0, 0, tft_.width(), HEADER_H, bar);
+    tft_.setTextColor(ink);
+    tft_.setTextSize(L.titleSize > 2 ? 2 : L.titleSize);
+    tft_.setCursor(MARGIN, (HEADER_H - 16) / 2);
+    tft_.print(title);
+}
+
+int16_t Display::printWrapped(const String& text, int16_t x, int16_t y,
+                              uint8_t size, uint16_t colour, uint8_t maxLines,
+                              int16_t yMax) {
+    const int16_t charW = 6 * size, lineH = 8 * size + 4;
+    const int16_t perLine = max<int16_t>(1, (tft_.width() - MARGIN - x) / charW);
+    tft_.setTextSize(size);
+    tft_.setTextColor(colour);
+
+    String rest = text;
+    rest.trim();
+    uint8_t lines = 0;
+    while (rest.length() && lines < maxLines && y + lineH <= yMax) {
+        int cut = rest.length();
+        if (cut > perLine) {
+            cut = rest.lastIndexOf(' ', perLine);
+            if (cut <= 0) cut = perLine;          // one long word: hard break
+        }
+        tft_.setCursor(x, y);
+        tft_.print(rest.substring(0, cut));
+        rest = rest.substring(cut);
+        rest.trim();
+        y += lineH;
+        lines++;
+    }
+    return y;
+}
+
+void Display::drawSimBanner() {
+    const int16_t h = 18, y = tft_.height() - h;
+    tft_.fillRect(0, y, tft_.width(), h, C_WARN);
+    tft_.setTextSize(1);
+    tft_.setTextColor(ILI9341_BLACK);
+    tft_.setCursor(MARGIN, y + 5);
+    tft_.print("SIMULATED - not a reading");
+}
+
+void Display::showPiStatus(const String& title, const String keys[],
+                           const String values[], uint8_t n) {
+    if (!ready_) return;
+    onStatusScreen_ = false;
+    drawHeader(title.length() ? title : String("RICE SCANNER"), C_BAR, C_TEXT);
+    int16_t y = HEADER_H + 12;
+    const int16_t yMax = tft_.height() - FOOTER_H;
+    for (uint8_t i = 0; i < n && y < yMax - 30; i++) {
+        tft_.setTextSize(1);
+        tft_.setTextColor(C_LABEL);
+        tft_.setCursor(MARGIN, y);
+        String k = keys[i];
+        k.toUpperCase();
+        tft_.print(k);
+        y = printWrapped(values[i], MARGIN, y + 12, 2, C_TEXT, 2, yMax) + 8;
+    }
+    drawFooter("EMX-2026-RICEBOT-02");
+}
+
+void Display::showPiResult(const String& label, int percent, char tone, bool sim,
+                           const String keys[], const String values[], uint8_t n) {
+    if (!ready_) return;
+    onStatusScreen_ = false;
+    const uint16_t accent = toneColour(tone);
+    drawHeader("SCAN RESULT", accent, ILI9341_BLACK);
+    const int16_t yMax = tft_.height() - (sim ? 22 : 4);
+
+    // The diagnosis in the largest type that still fits: size 3 holds 12
+    // characters across 240 px, so "Bacterial leaf blight" wraps to two lines.
+    int16_t y = printWrapped(label, MARGIN, HEADER_H + 12, 3, C_TEXT, 3, yMax) + 6;
+
+    percent = constrain(percent, 0, 100);
+    tft_.setTextSize(1);
+    tft_.setTextColor(C_LABEL);
+    tft_.setCursor(MARGIN, y);
+    tft_.print("CONFIDENCE");
+    tft_.setTextSize(2);
+    tft_.setTextColor(C_TEXT);
+    const String pct = String(percent) + "%";
+    tft_.setCursor(tft_.width() - MARGIN - pct.length() * 12, y - 4);
+    tft_.print(pct);
+    y += 16;
+    const int16_t barW = tft_.width() - 2 * MARGIN;
+    tft_.fillRoundRect(MARGIN, y, barW, 12, 6, C_RULE);
+    if (percent > 0) {
+        tft_.fillRoundRect(MARGIN, y, max<int16_t>(12, barW * percent / 100), 12, 6, accent);
+    }
+    y += 26;
+
+    for (uint8_t i = 0; i < n && y + 14 <= yMax; i++) {
+        tft_.setTextSize(1);
+        tft_.setTextColor(C_LABEL);
+        tft_.setCursor(MARGIN, y);
+        tft_.print(keys[i]);
+        tft_.setTextColor(C_TEXT);
+        tft_.setCursor(tft_.width() - MARGIN - values[i].length() * 6, y);
+        tft_.print(values[i]);
+        y += 18;
+    }
+    if (sim) drawSimBanner();
+}
+
+void Display::showPiAdvice(const String& title, char tone, bool reviewed, bool sim,
+                           const String actions[], uint8_t n) {
+    if (!ready_) return;
+    onStatusScreen_ = false;
+    const uint16_t accent = toneColour(tone);
+    drawHeader("WHAT TO DO", accent, ILI9341_BLACK);
+    const int16_t yMax = tft_.height() - (sim ? 22 : 4) - (reviewed ? 0 : 14);
+
+    int16_t y = printWrapped(title, MARGIN, HEADER_H + 10, 2, C_TEXT, 2, yMax) + 6;
+    for (uint8_t i = 0; i < n && y + 10 <= yMax; i++) {
+        // Numbered dot, then the action wrapped beside it.
+        tft_.fillCircle(MARGIN + 6, y + 6, 7, accent);
+        tft_.setTextSize(1);
+        tft_.setTextColor(ILI9341_BLACK);
+        tft_.setCursor(MARGIN + 4, y + 3);
+        tft_.print(i + 1);
+        y = printWrapped(actions[i], MARGIN + 20, y, 1, C_TEXT, 4, yMax) + 6;
+    }
+    if (!reviewed) {
+        tft_.setTextSize(1);
+        tft_.setTextColor(C_LABEL);
+        tft_.setCursor(MARGIN, yMax + 2);
+        tft_.print("Draft advice - not yet reviewed");
+    }
+    if (sim) drawSimBanner();
+}
+
+void Display::showPiWarning(const String& title, const String& message) {
+    if (!ready_) return;
+    onStatusScreen_ = false;
+    drawHeader(title, C_WARN, ILI9341_BLACK);
+    printWrapped(message, MARGIN, HEADER_H + 16, 2, C_TEXT, 10,
+                 tft_.height() - FOOTER_H);
+    drawFooter("EMX-2026-RICEBOT-02");
+}
