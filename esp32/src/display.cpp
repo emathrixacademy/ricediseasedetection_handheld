@@ -444,16 +444,20 @@ void Display::showPiStatus(const String& title, const String keys[],
     if (!ready_) return;
     onStatusScreen_ = false;
     drawHeader(title.length() ? title : String("RICE SCANNER"), C_BAR, C_TEXT);
-    int16_t y = HEADER_H + 12;
+    // Values in size 3 (18 px a character) where the screen is wide enough:
+    // 16 characters across 320 px, and four label/value pairs still fit
+    // above the footer. A 240 px screen keeps size 2.
+    const uint8_t vSize = tft_.width() >= 300 ? 3 : 2;
+    int16_t y = HEADER_H + 10;
     const int16_t yMax = tft_.height() - FOOTER_H;
-    for (uint8_t i = 0; i < n && y < yMax - 30; i++) {
+    for (uint8_t i = 0; i < n && y < yMax - (8 * vSize + 16); i++) {
         tft_.setTextSize(1);
         tft_.setTextColor(C_LABEL);
         tft_.setCursor(MARGIN, y);
         String k = keys[i];
         k.toUpperCase();
         tft_.print(k);
-        y = printWrapped(values[i], MARGIN, y + 12, 2, C_TEXT, 2, yMax) + 8;
+        y = printWrapped(values[i], MARGIN, y + 11, vSize, C_TEXT, 2, yMax) + 4;
     }
     drawFooter("EMX-2026-RICEBOT-02");
 }

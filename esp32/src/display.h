@@ -22,6 +22,24 @@
 #include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_ILI9341.h>
+#include "config.h"
+
+// The handheld's panel is 320 x 240 glass that reads upright with no
+// row/column exchange, so the library's portrait size (240 x 320) for
+// rotations 0 and 2 is wrong for it. Left alone, the right 80 px are never
+// written (random noise) and the bottom 80 px fall off the glass. This keeps
+// the library's MADCTL and only corrects the size it lays out against.
+class HandheldPanel : public Adafruit_ILI9341 {
+public:
+    using Adafruit_ILI9341::Adafruit_ILI9341;
+    void setRotation(uint8_t r) override {
+        Adafruit_ILI9341::setRotation(r);
+#if TFT_NATIVE_LANDSCAPE
+        if ((r & 1) == 0) { _width = 320; _height = 240; }
+        else              { _width = 240; _height = 320; }
+#endif
+    }
+};
 
 class Display {
 public:
@@ -107,7 +125,7 @@ private:
     void drawBatteryRow();
     void drawPiLinkRow();
 
-    Adafruit_ILI9341 tft_;
+    HandheldPanel tft_;
 
     bool     ready_;
     uint8_t  powerMode_;

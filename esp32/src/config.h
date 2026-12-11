@@ -80,6 +80,11 @@
 // Send R0..R3 over USB serial to try the others live rather than rebuilding
 // to find out.
 #define TFT_ROTATION      2
+// The glass on the assembled handheld is 320 x 240 and reads upright in
+// rotation 2, so lay out against 320 x 240, not the library's 240 x 320.
+// Before this was set, a 240-wide screen left an 80 px strip of noise on
+// the right and drew the footer off the bottom edge (2026-12-11).
+#define TFT_NATIVE_LANDSCAPE  1
 
 // A healthy ILI9341 answers these. selfDiag 0xC0 is the controller's own
 // self-test passing; pixelFmt 0x05 is 16 bits per pixel. powerMode is checked
