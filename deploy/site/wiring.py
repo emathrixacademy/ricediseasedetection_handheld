@@ -177,17 +177,17 @@ def sec_system():
           box(20, 324, 140, 52, "Boost converter", ["5 V / 5 A"])]
     b += [wire([(90, 66), (90, 96)], "5v"), wire([(90, 142), (90, 172)], "bat"),
           wire([(90, 218), (90, 248)], "bat"), wire([(90, 294), (90, 324)], "bat")]
-    b.append(box(260, 40, 200, 150, "Raspberry Pi 5", ["4 GB", "cameras, AI models,", "fusion, TFT, database"]))
+    b.append(box(260, 40, 200, 150, "Raspberry Pi 5", ["4 GB", "cameras, AI models,", "fusion, database"]))
     b.append(wire([(160, 340), (220, 340), (220, 120), (260, 120)], "5v", "5 V / 5 A to USB-C", (226, 236)))
     b += [box(560, 10, 180, 40, "Hailo-8L AI HAT+", ["PCIe"]),
           box(560, 62, 180, 40, "RGB Camera Module 3", ["CSI port 0"]),
           box(560, 114, 180, 40, "NoIR Camera Module 3", ["CSI port 1"]),
-          box(560, 176, 180, 58, "2.4\" TFT ILI9341", ["240 x 320, SPI0", "back face"])]
+          box(560, 176, 180, 58, "2.4\" TFT ILI9341", ["240 x 320, VSPI", "back face"])]
     b += [wire([(460, 60), (510, 60), (510, 30), (560, 30)], "csi", "PCIe", (486, 26)),
           wire([(460, 82), (560, 82)], "csi", "CSI-0"),
           wire([(460, 134), (560, 134)], "csi", "CSI-1"),
-          wire([(460, 170), (510, 170), (510, 205), (560, 205)], "spi", "SPI0 + DC/RST", (470, 196))]
-    b.append(box(260, 270, 200, 100, "ESP32 DevKit", ["DPV sweep, buttons,", "LED, battery"]))
+          wire([(460, 282), (520, 282), (520, 205), (560, 205)], "spi", "VSPI + DC/RST", (526, 250))]
+    b.append(box(260, 270, 200, 100, "ESP32 DevKit", ["DPV sweep, buttons,", "LED, battery, TFT"]))
     b += [wire([(330, 190), (330, 270)], "uart", "UART", (336, 236)),
           wire([(390, 190), (390, 270)], "uart")]
     b.append(box(190, 410, 110, 40, "Fuse 1 A"))
@@ -249,14 +249,10 @@ def sec_power():
              "The divider uses 1% resistors; BATT_DIVIDER_RATIO = 2.0 in the firmware must match."])
 
 
-PI_USED = {1: ("3V3", "TFT VCC", "33"), 6: ("GND", "TFT GND", "gnd"),
-           8: ("GPIO14 TXD", "ESP32 GPIO16 RX2", "uart"),
+# The TFT is on the ESP32 (see sec_tft), so the Pi's header carries only the link.
+PI_USED = {8: ("GPIO14 TXD", "ESP32 GPIO16 RX2", "uart"),
            10: ("GPIO15 RXD", "ESP32 GPIO17 TX2", "uart"),
-           12: ("GPIO18", "backlight switch gate", "sig"),
-           14: ("GND", "ESP32 GND", "gnd"),
-           18: ("GPIO24", "TFT RESET", "sig"), 19: ("GPIO10 MOSI", "TFT SDI", "spi"),
-           22: ("GPIO25", "TFT DC", "sig"), 23: ("GPIO11 SCLK", "TFT SCK", "spi"),
-           24: ("GPIO8 CE0", "TFT CS", "spi")}
+           14: ("GND", "ESP32 GND", "gnd")}
 
 
 def sec_pi():
@@ -291,58 +287,47 @@ def sec_pi():
              ("PCIe FFC", "Hailo-8L AI HAT+", "16-pin ribbon, HAT on the header")]
     return ("pi5", "Raspberry Pi 5 header", "Every pin the scanner uses on the Pi 5's 40-pin "
             "header (BCM GPIO numbers and physical pin numbers).", drawing,
-            legend({"33", "gnd", "uart", "spi", "sig"}), pin_table(rows, ("Pi 5 pin", "To", "Type")),
-            ["Enable SPI and the UART (setup.sh does it): raspi-config SPI on, serial hardware on, "
-             "serial login shell off.", "All Pi pins are 3.3 V logic: never connect a 5 V signal."])
+            legend({"gnd", "uart"}), pin_table(rows, ("Pi 5 pin", "To", "Type")),
+            ["Enable the UART (scripts/provision.sh does it): serial hardware on, serial login "
+             "shell off.", "The screen is not on the Pi: it is wired to the ESP32, and the Pi "
+             "sends each screen over the UART link.",
+             "All Pi pins are 3.3 V logic: never connect a 5 V signal."])
 
 
 def sec_tft():
-    b = [box(20, 20, 170, 260, "Raspberry Pi 5", ["header pins"]),
+    b = [box(20, 20, 170, 300, "ESP32 DevKit", ["VSPI + GPIO"]),
          box(560, 20, 180, 300, "2.4\" TFT module", ["ILI9341, red PCB"], "red")]
-    rows = [("pin 1  3V3", "VCC", "33"), ("pin 6  GND", "GND", "gnd"),
-            ("pin 24 GPIO8 CE0", "CS", "spi"), ("pin 18 GPIO24", "RESET", "sig"),
-            ("pin 22 GPIO25", "DC", "sig"), ("pin 19 GPIO10 MOSI", "SDI (MOSI)", "spi"),
-            ("pin 23 GPIO11 SCLK", "SCK", "spi")]
-    for i, (pi, tft, k) in enumerate(rows):
-        y = 70 + i * 28
-        b += [text(184, y + 4, pi, "p", "end"), text(570, y + 4, tft, "p"),
+    rows = [("3V3", "VCC", "33"), ("GND", "GND", "gnd"),
+            ("GPIO5 (VSPI CS)", "CS", "spi"), ("GPIO26", "RESET", "sig"),
+            ("GPIO25", "DC", "sig"), ("GPIO23 (VSPI MOSI)", "SDI (MOSI)", "spi"),
+            ("GPIO18 (VSPI SCK)", "SCK", "spi"), ("GPIO19 (VSPI MISO)", "SDO (MISO)", "spi"),
+            ("3V3", "LED", "33")]
+    for i, (esp, tft, k) in enumerate(rows):
+        y = 66 + i * 26
+        b += [text(184, y + 4, esp, "p", "end"), text(570, y + 4, tft, "p"),
               wire([(190, y), (560, y)], k)]
-    b += [text(570, 270, "LED   <- backlight switch", "p"),
-          text(570, 288, "SDO, T_CLK, T_CS, T_DIN,", "s"), text(570, 301, "T_DO, T_IRQ: not connected", "s")]
-    # backlight switch
-    b += [text(20, 304, "Backlight switch (GPIO18 high = on)", "t"),
-          text(184, 340 + 4, "pin 12 GPIO18", "p", "end"),
-          wire([(190, 340), (225, 340)], "sig"), resistor(238, 340, "100 Ω"),
-          wire([(251, 340), (300, 340)], "sig"), dot(275, 340, "sig"),
-          wire([(275, 340), (275, 360)], "sig", dots=False), resistor(275, 373, "100 k", True, "end"),
-          wire([(275, 386), (275, 396)], "gnd", dots=False), ground(275, 396),
-          box(300, 320, 90, 70, "2N7002", ["N-MOSFET", "G  D  S"]),
-          wire([(345, 390), (345, 404)], "gnd", "S", (350, 402), dots=False), ground(345, 404),
-          wire([(390, 335), (430, 335)], "sig", "D", (394, 330)),
-          box(430, 300, 90, 70, "AO3401", ["P-MOSFET", "G  S  D"]),
-          wire([(410, 335), (410, 300), (410, 290)], "sig", dots=False), dot(410, 335, "sig"),
-          resistor(410, 277, "10 k", True), wire([(410, 264), (410, 252), (475, 252)], "33", dots=False),
-          wire([(475, 252), (475, 300)], "33", "3.3 V (source)", (480, 262)),
-          wire([(520, 345), (545, 345), (545, 266), (560, 266)], "33", "LED", (526, 340))]
-    drawing = svg(760, 420, "".join(b), "TFT display wiring")
-    trows = [("TFT VCC", "Pi pin 1 (3.3 V)", "panel and logic"),
-             ("TFT GND", "Pi pin 6", ""),
-             ("TFT CS", "Pi pin 24, GPIO8 (SPI0 CE0)", "chip select"),
-             ("TFT RESET", "Pi pin 18, GPIO24", ""),
-             ("TFT DC", "Pi pin 22, GPIO25", "data / command"),
-             ("TFT SDI (MOSI)", "Pi pin 19, GPIO10", "SPI0 data, 32 MHz"),
-             ("TFT SCK", "Pi pin 23, GPIO11", "SPI0 clock"),
-             ("TFT LED", "AO3401 drain", "backlight, 30-60 mA"),
-             ("AO3401 source", "3.3 V; 10 k from gate to 3.3 V", "off by default"),
-             ("AO3401 gate", "2N7002 drain", ""),
-             ("2N7002 gate", "100 Ω to GPIO18 (pin 12); 100 k to GND", "PWM dims"),
-             ("TFT SDO, T_*", "not connected", "write-only, no touch")]
-    return ("tft", "2.4\" TFT display", "The ILI9341 colour screen on the back of the scanner, on "
-            "the Pi 5's SPI0, and its backlight switch.", drawing,
-            legend({"33", "gnd", "spi", "sig"}), pin_table(trows, ("TFT / part pin", "To", "Notes")),
-            ["Never wire the TFT's LED pin to a GPIO pin: the backlight draws 30-60 mA, a Pi GPIO "
-             "about 16 mA. If dimming isn't needed, tie LED straight to 3.3 V.",
-             "Software: luma.lcd ili9341, rotate = 1 (portrait); rpi-lgpio on the Pi 5."])
+    b += [text(570, 294, "T_CLK, T_CS, T_DIN,", "s"), text(570, 307, "T_DO, T_IRQ: not connected", "s")]
+    drawing = svg(760, 330, "".join(b), "TFT display wiring")
+    trows = [("TFT VCC", "ESP32 3V3", "panel and logic"),
+             ("TFT GND", "ESP32 GND", ""),
+             ("TFT CS", "ESP32 GPIO5 (VSPI CS)", "chip select; strapping pin, must be high at boot"),
+             ("TFT RESET", "ESP32 GPIO26", "not GPIO17: that is the UART to the Pi"),
+             ("TFT DC", "ESP32 GPIO25", "data / command; not GPIO16: UART to the Pi"),
+             ("TFT SDI (MOSI)", "ESP32 GPIO23", "VSPI data, 10 MHz"),
+             ("TFT SCK", "ESP32 GPIO18", "VSPI clock"),
+             ("TFT SDO (MISO)", "ESP32 GPIO19", "reads the panel back to check it at boot"),
+             ("TFT LED", "ESP32 3V3", "backlight; or a free GPIO through 100 Ω to dim it"),
+             ("TFT T_*", "not connected", "no touch")]
+    return ("tft", "2.4\" TFT display", "The ILI9341 colour screen on the back of the scanner, "
+            "wired to the ESP32's VSPI. The ESP32 draws its own status screen; the Pi sends the "
+            "diagnosis and advice screens over the UART link.", drawing,
+            legend({"33", "gnd", "spi", "sig"}), pin_table(trows, ("TFT pin", "To", "Notes")),
+            ["If the screen stays white, check CS first: a panel whose CS is on the wrong pin "
+             "looks exactly like a dead one.",
+             "Wire SDO (MISO): at boot the ESP32 reads the panel's registers back and prints "
+             "whether it answered on the USB console.",
+             "Software: Adafruit ILI9341 on the ESP32, rotation 2 (portrait, buttons at the "
+             "bottom)."])
 
 
 def sec_cameras():
@@ -382,6 +367,8 @@ def sec_uart():
             ("Pi pin 10, GPIO15 RXD", "ESP32 GPIO17 (TX2)", "ESP32 -> Pi data"),
             ("Pi pin 14, GND", "ESP32 GND", "shared ground"),
             ("Pi -> ESP32", "CMD:SCAN:H2O2 | CMD:SCAN:NO3 | CMD:BATTERY | CMD:STATUS | CMD:LED:*", "text, newline"),
+            ("Pi -> ESP32", "CMD:SHOW:STATUS | CMD:SHOW:RESULT | CMD:SHOW:ADVICE | CMD:SHOW:WARNING | CMD:SHOW:HOME",
+             "screens for the TFT on the ESP32"),
             ("ESP32 -> Pi", "DATA:BIOSENSOR:<analyte>:<status>:... | DATA:BATTERY | DATA:BUTTON:<1|2|3>", "")]
     return ("uart", "Pi 5 to ESP32 link (UART)", "A crossed serial link: each side's transmit "
             "goes to the other's receive.", drawing, legend({"uart", "gnd"}),
@@ -395,12 +382,14 @@ ESP_LEFT = ["3V3", "EN", "VP 36", "VN 39", "34", "35", "32", "33", "25", "26", "
             "GND", "13", "D2 9", "D3 10", "CMD 11", "5V"]
 ESP_RIGHT = ["GND", "23", "22", "TX 1", "RX 3", "21", "GND", "19", "18", "5", "17", "16", "4",
              "0", "2", "15", "D1 8", "D0 7", "CLK 6"]
-ESP_USED = {"3V3": ("front end VDD, pull-ups", "33"), "5V": ("VIN from 1 A fuse", "5v"),
+ESP_USED = {"3V3": ("front end VDD, pull-ups, TFT", "33"), "5V": ("VIN from 1 A fuse", "5v"),
             "GND": ("common ground", "gnd"), "34": ("MENU button + 10 k pull-up", "sig"),
             "35": ("ADS1115 ALERT", "sig"), "32": ("SCAN button", "sig"),
             "33": ("MODE button", "sig"), "27": ("status LED via 220 Ω", "sig"),
             "22": ("I2C SCL", "i2c"), "21": ("I2C SDA", "i2c"),
-            "17": ("TX2 -> Pi GPIO15", "uart"), "16": ("RX2 <- Pi GPIO14", "uart")}
+            "17": ("TX2 -> Pi GPIO15", "uart"), "16": ("RX2 <- Pi GPIO14", "uart"),
+            "5": ("TFT CS", "spi"), "18": ("TFT SCK", "spi"), "19": ("TFT SDO (MISO)", "spi"),
+            "23": ("TFT SDI (MOSI)", "spi"), "25": ("TFT DC", "sig"), "26": ("TFT RESET", "sig")}
 
 
 def sec_esp32():
@@ -435,12 +424,16 @@ def sec_esp32():
             ("GPIO34", "MENU button -> GND", "input-only: external 10 k to 3.3 V"),
             ("GPIO35", "ADS1115 ALERT/RDY", "input-only, 10 k pull-up if used"),
             ("GPIO27", "220 Ω -> LED -> GND", "about 6 mA"),
-            ("5V (VIN)", "boost 5 V via 1 A fuse", ""), ("3V3", "front end and pull-ups", "about 1 mA"),
+            ("GPIO5", "TFT CS", "VSPI chip select"),
+            ("GPIO18 / GPIO23 / GPIO19", "TFT SCK / SDI / SDO", "VSPI, 10 MHz"),
+            ("GPIO25 / GPIO26", "TFT DC / RESET", ""),
+            ("5V (VIN)", "boost 5 V via 1 A fuse", ""), ("3V3", "front end, pull-ups and TFT", "TFT backlight 30-60 mA"),
             ("GND", "common ground", "")]
     return ("esp32", "ESP32 pin map", "Every ESP32 pin the scanner uses. Pin names as printed on "
             "the common 38-pin DevKitC; check your board's silkscreen.", drawing,
-            legend({"5v", "33", "gnd", "i2c", "uart", "sig"}), pin_table(rows, ("ESP32 pin", "To", "Notes")),
-            ["Leave GPIO0, 2, 12 and 15 free (boot-mode straps) and never use GPIO6-11 (flash).",
+            legend({"5v", "33", "gnd", "i2c", "uart", "spi", "sig"}), pin_table(rows, ("ESP32 pin", "To", "Notes")),
+            ["Leave GPIO0, 2, 12 and 15 free (boot-mode straps) and never use GPIO6-11 (flash). "
+             "GPIO5 is a strap too, but the TFT's CS input does not pull it low.",
              "GPIO34-39 are inputs only and have no internal pull-ups."])
 
 
