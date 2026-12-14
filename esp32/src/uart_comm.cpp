@@ -4,8 +4,37 @@
 UartComm::UartComm() : _rxBuffer("") {}
 
 void UartComm::begin() {
+    Serial2.setRxBufferSize(UART2_RX_BUFFER);   // must precede begin()
     Serial2.begin(UART2_BAUD, SERIAL_8N1, UART2_RX_PIN, UART2_TX_PIN);
     _rxBuffer = "";
+}
+
+bool UartComm::readExact(uint8_t* dst, size_t n, uint32_t timeoutMs) {
+    // dst == nullptr discards: used to skip a frame we cannot accept, so the
+    // JPEG bytes are not read back as command lines.
+    size_t got = 0;
+    uint32_t last = millis();
+    while (got < n) {
+        const int avail = Serial2.available();
+        if (avail > 0) {
+            size_t want = min((size_t)avail, n - got);
+            if (dst) {
+                got += Serial2.readBytes(dst + got, want);
+            } else {
+                while (want--) { Serial2.read(); got++; }
+            }
+            last = millis();
+        } else if (millis() - last > timeoutMs) {
+            return false;            // the link went quiet mid-frame
+        } else {
+            delay(0);
+        }
+    }
+    return true;
+}
+
+void UartComm::sendImageAck() {
+    Serial2.print("ACK:IMG\n");
 }
 
 String UartComm::readCommand() {

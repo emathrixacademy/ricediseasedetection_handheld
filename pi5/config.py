@@ -142,7 +142,16 @@ LCD_PREVIEW_PATH = os.getenv("LCD_PREVIEW_PATH", "pi5/data/lcd_preview.png")
 UART_TXD = 14                    # Pi TXD -> ESP32 RX (GPIO14)
 UART_RXD = 15                    # Pi RXD <- ESP32 TX (GPIO15)
 UART_PORT = os.getenv("UART_PORT", "/dev/ttyAMA0")
-UART_BAUD = int(os.getenv("UART_BAUD", "115200"))
+# 921600 so camera frames can be streamed to the ESP32's TFT (CMD:IMG).
+# Must match UART2_BAUD in esp32/src/config.h.
+UART_BAUD = int(os.getenv("UART_BAUD", "921600"))
+
+# Live camera preview on the TFT. The frame is 320 x 224: the panel is
+# 320 x 240 and the bottom 16 px hold the caption strip. 224 is a whole
+# number of 16 px JPEG blocks, so the decoder never spills into the strip.
+PREVIEW_SIZE = (320, 224)
+PREVIEW_MAX_BYTES = 38000     # under the ESP32's IMG_MAX_BYTES (40000)
+PREVIEW_ENABLED = os.getenv("PREVIEW_ENABLED", "1") != "0"
 
 # ---------------------------------------------------------------------------
 # Camera configuration

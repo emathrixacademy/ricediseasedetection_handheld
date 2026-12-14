@@ -9,7 +9,15 @@
 // ----- UART2 (link to Raspberry Pi) -----
 #define UART2_RX_PIN      16      // RX2
 #define UART2_TX_PIN      17      // TX2
-#define UART2_BAUD        115200
+// 921600, not 115200: the Pi streams camera frames over this link as JPEG
+// (CMD:IMG), and at 115200 a 15 KB frame takes 1.3 s. Must match the Pi's
+// UART_BAUD (pi5/config.py).
+#define UART2_BAUD        921600
+// The RX buffer has to hold what arrives while loop() is busy elsewhere
+// (a redraw, a button poll) before an image is read out of it.
+#define UART2_RX_BUFFER   8192
+// Largest JPEG the ESP32 accepts. The Pi lowers the quality until a frame fits.
+#define IMG_MAX_BYTES     40000
 
 // ----- Debug serial (USB) -----
 #define DEBUG_BAUD        115200

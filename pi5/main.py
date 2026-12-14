@@ -92,7 +92,8 @@ class RiceScanner:
         self.fusion = DecisionFusion() if DecisionFusion else None
         self.advisory = Advisory() if Advisory else None
         self.last_result = None
-        self.screen = "status"      # status | result | advice
+        self.screen = "status"      # preview | status | result | advice
+        self._preview_fail_until = 0.0
 
         # Comms + display
         self.uart = UARTBridge() if UARTBridge else None
@@ -431,23 +432,56 @@ class RiceScanner:
             "subsystems": "all OK" if not self.degraded else f"{len(self.degraded)} degraded",
         })
 
+    # -- live camera preview -------------------------------------------------
+
+    def preview_available(self):
+        """A real RGB camera and a real screen to show it on."""
+        return bool(config.PREVIEW_ENABLED and self.lcd and self.rgb_cam
+                    and not getattr(self.rgb_cam, "mock", True)
+                    and not getattr(self.lcd, "mock", True)
+                    and getattr(self.lcd, "target", "") == "esp32")
+
+    def preview_frame(self):
+        """Push one RGB frame to the TFT. Backs off for 2 s after a failure."""
+        now = time.monotonic()
+        if now < self._preview_fail_until:
+            return False
+        try:
+            frame = self.rgb_cam.capture()
+            mode = " + ".join(config.ANALYTES[a]["label"] for a in self.analytes)
+            ok = self.lcd.show_image(frame, f"LIVE  SCAN={mode}")
+        except Exception as exc:
+            print(f"[main] preview frame failed: {type(exc).__name__}: {exc}")
+            ok = False
+        if not ok:
+            self._preview_fail_until = now + 2.0
+        return ok
+
     def menu_next(self):
-        """MENU: result -> What to do -> status -> result (or status if no scan yet)."""
+        """MENU: preview -> status -> result -> What to do -> preview.
+
+        Result and advice are only in the cycle once there is a scan, and the
+        preview only when there is a real camera to show.
+        """
         r = self.last_result
-        if r and self.screen == "result":
-            self.screen = "advice"
+        order = (["preview"] if self.preview_available() else []) + ["status"]
+        if r:
+            order += ["result", "advice"]
+        i = order.index(self.screen) if self.screen in order else -1
+        self.screen = order[(i + 1) % len(order)]
+
+        if self.screen == "advice":
             if self.lcd:
                 self.lcd.show_advice(r.get("advice"), mock=bool(r.get("mock")))
-        elif r and self.screen == "status":
-            self.screen = "result"
+        elif self.screen == "result":
             fused = r.get("fused", {})
             if self.lcd:
                 self.lcd.show_result(fused.get("final_diagnosis", "unknown"),
                                      float(fused.get("final_confidence", 0.0)),
                                      mock=bool(r.get("mock")))
-        else:
-            self.screen = "status"
+        elif self.screen == "status":
             self.show_menu()
+        # preview: run_forever() pushes the frames
 
     def handle_button(self, button):
         if button == BTN_SCAN:
@@ -472,14 +506,23 @@ class RiceScanner:
             return
         print("[main] entering event loop (Ctrl-C to exit)")
         self.poll_battery(force=True)
-        if self.lcd:
+        if self.preview_available():
+            # Home screen is what the RGB camera sees, so the operator can aim.
+            self.screen = "preview"
+            print("[main] live camera preview on the TFT (MENU for status)")
+        elif self.lcd:
             self.show_menu()
         try:
             while True:
-                event = self.uart.read_event(timeout=poll_interval)
+                previewing = self.screen == "preview"
+                # While previewing, look for buttons briefly between frames
+                # instead of blocking for the whole poll interval.
+                event = self.uart.read_event(timeout=0.01 if previewing else poll_interval)
                 if event.get("type") == "button":
                     print(f"[main] button {event.get('button')} pressed")
                     self.handle_button(event.get("button"))
+                elif self.screen == "preview":
+                    self.preview_frame()
                 self.poll_battery()
         except KeyboardInterrupt:
             print("\n[main] shutting down")

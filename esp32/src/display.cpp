@@ -1,5 +1,6 @@
 #include "display.h"
 #include "config.h"
+#include <JPEGDEC.h>
 
 // Palette. Dark background so the panel is readable in the field without the
 // backlight at full brightness, and so a white screen means "broken" rather
@@ -75,7 +76,7 @@ Display::Display()
       battVolts_(0.0f), battValid_(false),
       piSeen_(false), piLastMs_(0),
       rotation_(TFT_ROTATION),
-      onStatusScreen_(false), lastTickMs_(0),
+      onStatusScreen_(false), onImage_(false), imageCaption_(""), lastTickMs_(0),
       drawnBattVolts_(-1.0f), drawnBattValid_(false), drawnPiLink_("") {}
 
 bool Display::begin() {
@@ -198,6 +199,7 @@ void Display::notePiMessage() {
 void Display::showBoot() {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     tft_.fillScreen(C_BG);
 
     const int16_t mid = tft_.height() / 2;
@@ -220,6 +222,7 @@ void Display::showStatus() {
     if (!ready_) return;
     drawFrame("STATUS");
     onStatusScreen_ = true;
+    onImage_ = false;
 
     // Card 0: the analog front end. Name the half that failed -- "FAULT"
     // alone sends someone probing the whole analog board.
@@ -330,6 +333,7 @@ void Display::showScan(const String& analyte, const String& status,
                        float reVoltageV) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     drawFrame("SCAN RESULT");
 
     // A sweep that saturated or found no signal is not a measurement. The
@@ -358,6 +362,7 @@ void Display::showScan(const String& analyte, const String& status,
 void Display::showFault(const String& reason) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     tft_.fillScreen(C_BG);
     const Layout L = layoutFor(tft_.width(), tft_.height());
     tft_.fillRect(0, 0, tft_.width(), HEADER_H, C_FAULT);
@@ -443,6 +448,7 @@ void Display::showPiStatus(const String& title, const String keys[],
                            const String values[], uint8_t n) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     drawHeader(title.length() ? title : String("RICE SCANNER"), C_BAR, C_TEXT);
     // Values in size 3 (18 px a character) where the screen is wide enough:
     // 16 characters across 320 px, and four label/value pairs still fit
@@ -466,6 +472,7 @@ void Display::showPiResult(const String& label, int percent, char tone, bool sim
                            const String keys[], const String values[], uint8_t n) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     const uint16_t accent = toneColour(tone);
     drawHeader("SCAN RESULT", accent, ILI9341_BLACK);
     const int16_t yMax = tft_.height() - (sim ? 22 : 4);
@@ -509,6 +516,7 @@ void Display::showPiAdvice(const String& title, char tone, bool reviewed, bool s
                            const String actions[], uint8_t n) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     const uint16_t accent = toneColour(tone);
     drawHeader("WHAT TO DO", accent, ILI9341_BLACK);
     const int16_t yMax = tft_.height() - (sim ? 22 : 4) - (reviewed ? 0 : 14);
@@ -535,8 +543,57 @@ void Display::showPiAdvice(const String& title, char tone, bool reviewed, bool s
 void Display::showPiWarning(const String& title, const String& message) {
     if (!ready_) return;
     onStatusScreen_ = false;
+    onImage_ = false;
     drawHeader(title, C_WARN, ILI9341_BLACK);
     printWrapped(message, MARGIN, HEADER_H + 16, 2, C_TEXT, 10,
                  tft_.height() - FOOTER_H);
     drawFooter("EMX-2026-RICEBOT-02");
+}
+
+// ----- camera frames sent by the Pi (CMD:IMG) -----------------------------
+//
+// JPEGDEC hands back the picture one MCU row at a time as RGB565, and each
+// block goes straight to the panel's window. Nothing the size of a frame is
+// ever held in RAM: 320 x 240 x 2 bytes would be 150 KB.
+
+static JPEGDEC*      s_jpeg = nullptr;
+static HandheldPanel* s_tft = nullptr;
+
+static int jpegToPanel(JPEGDRAW* p) {
+    s_tft->drawRGBBitmap(p->x, p->y, p->pPixels, p->iWidth, p->iHeight);
+    return 1;   // keep decoding
+}
+
+static const int16_t CAPTION_H = 16;
+
+bool Display::showJpeg(const uint8_t* data, size_t len, const String& caption) {
+    if (!ready_) return false;
+    if (!s_jpeg) s_jpeg = new JPEGDEC();   // ~17 KB, allocated on first use
+    s_tft = &tft_;
+
+    if (!s_jpeg->openRAM(const_cast<uint8_t*>(data), (int)len, jpegToPanel)) {
+        return false;
+    }
+    const int w = s_jpeg->getWidth(), h = s_jpeg->getHeight();
+    // A different screen was up: clear whatever the frame will not cover.
+    if (!onImage_ && (w < tft_.width() || h < tft_.height())) {
+        tft_.fillScreen(C_BG);
+        imageCaption_ = "\x01";   // force the strip to be drawn
+    }
+    const bool ok = s_jpeg->decode(0, 0, 0) == 1;
+    s_jpeg->close();
+
+    onStatusScreen_ = false;
+    onImage_ = true;
+
+    if (caption != imageCaption_ && h <= tft_.height() - CAPTION_H) {
+        const int16_t y = tft_.height() - CAPTION_H;
+        tft_.fillRect(0, y, tft_.width(), CAPTION_H, C_BAR);
+        tft_.setTextSize(2);
+        tft_.setTextColor(C_TEXT);
+        tft_.setCursor(4, y + 1);
+        tft_.print(caption.substring(0, (tft_.width() - 8) / 12));
+        imageCaption_ = caption;
+    }
+    return ok;
 }

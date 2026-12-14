@@ -64,6 +64,9 @@ def test_menu_cycles_result_advice_status(tmp_path, monkeypatch):
 
     monkeypatch.setattr(config, "IMAGE_DIR", str(tmp_path / "img"))
     monkeypatch.setattr(config, "LCD_PREVIEW_PATH", str(tmp_path / "lcd.png"))
+    # The live preview joins the cycle only with a real camera; keep this
+    # test the same on a laptop and on the Pi.
+    monkeypatch.setattr(config, "PREVIEW_ENABLED", False)
     random.seed(1)
     scanner = main_mod.RiceScanner(use_db=False)
     shown = []

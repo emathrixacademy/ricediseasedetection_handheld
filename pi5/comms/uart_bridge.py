@@ -1,6 +1,6 @@
 """UART bridge between the Raspberry Pi 5 and the ESP32 companion MCU.
 
-Protocol (plain text, newline-terminated, 115200 baud)
+Protocol (plain text, newline-terminated, 921600 baud)
 ------------------------------------------------------
 Pi -> ESP32:
     CMD:SCAN            (= CMD:SCAN:H2O2)
@@ -11,6 +11,8 @@ Pi -> ESP32:
     CMD:STATUS
     CMD:SHOW:<screen>:<field>|<field>|...   (draw a screen on the ESP32's TFT;
         see format_show() -- no reply unless malformed: ERR:BAD_SHOW)
+    CMD:IMG:<len>:<caption>\\n<len bytes of baseline JPEG>
+        (a camera frame for the TFT; answered ACK:IMG or ERR:IMG_*)
 
 ESP32 -> Pi:
     DATA:BIOSENSOR:<analyte>:<status>:<peak_ua>,<peak_v>,<re_v>,<raw_json>
@@ -19,6 +21,7 @@ ESP32 -> Pi:
     DATA:BATTERY:<voltage_v>
     DATA:BUTTON:<1|2|3>
     DATA:STATUS:OK | DATA:STATUS:DEGRADED:<reason>
+    ACK:IMG
     ERR:<msg>
 
 If pyserial or the serial port is unavailable the bridge runs in mock mode
@@ -188,6 +191,9 @@ class UARTBridge:
         if line.startswith("ERR:"):
             return {"type": "error", "message": line[4:], "raw": line}
 
+        if line.startswith("ACK:"):
+            return {"type": "ack", "what": line[4:], "raw": line}
+
         if line.startswith("DATA:BIOSENSOR:"):
             payload = line[len("DATA:BIOSENSOR:"):]
             result = {"type": "biosensor", "raw": line,
@@ -289,6 +295,23 @@ class UARTBridge:
         self.send_command(format_show(screen, fields))
         if self.mock:
             self._last_cmd = ""
+
+    def show_image(self, jpeg, caption="", timeout=2.0):
+        """Send one JPEG frame to the ESP32's TFT and wait until it is drawn.
+
+        Waiting for ACK:IMG is the flow control: the next frame is never sent
+        into a buffer the ESP32 has not emptied. Returns True when the frame
+        is on the glass. Button presses that arrive meanwhile are queued.
+        """
+        caption = show_text(caption, 40).replace(":", " ")
+        header = f"CMD:IMG:{len(jpeg)}:{caption}\n".encode("ascii")
+        if self.mock or self._ser is None:
+            return False
+        self._last_cmd = "CMD:IMG"
+        self._ser.write(header + bytes(jpeg))
+        self._ser.flush()
+        resp = self._await(("ack",), timeout)
+        return bool(resp) and resp.get("type") == "ack"
 
     def get_status(self):
         self.send_command("CMD:STATUS")

@@ -70,3 +70,71 @@ def test_advice_status_and_warning(lcd):
 def test_no_uart_means_mock(monkeypatch):
     monkeypatch.setattr(lcd_driver.config, "LCD_TARGET", "esp32")
     assert LCDDriver().mock
+
+
+# -- camera frames (CMD:IMG) --------------------------------------------------
+
+def test_encode_preview_is_a_baseline_jpeg_of_the_preview_size():
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    frame[..., 0] = 200                      # Picamera2 RGB888 is B, G, R
+    jpeg = LCDDriver.encode_preview(frame)
+    assert len(jpeg) <= lcd_driver.config.PREVIEW_MAX_BYTES
+    img = Image.open(io.BytesIO(jpeg))
+    assert img.size == tuple(lcd_driver.config.PREVIEW_SIZE)
+    assert not img.info.get("progressive")   # the ESP32 decoder needs baseline
+    r, g, b = img.getpixel((10, 10))
+    assert b > 150 and r < 50                # channel 0 came out as blue
+
+
+def test_noisy_frame_still_fits_the_esp32_buffer():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    frame = rng.integers(0, 256, (480, 640, 3), dtype=np.uint8)
+    jpeg = LCDDriver.encode_preview(frame)
+    assert jpeg is not None and len(jpeg) <= lcd_driver.config.PREVIEW_MAX_BYTES
+
+
+class FakeSerial:
+    def __init__(self, reply=b"ACK:IMG\n"):
+        self.written = b""
+        self.reply = reply
+        self.timeout = 2.0
+
+    def write(self, data):
+        self.written += data
+
+    def flush(self):
+        pass
+
+    def readline(self):
+        out, self.reply = self.reply, b""
+        return out
+
+
+def _bridge(reply):
+    from pi5.comms.uart_bridge import UARTBridge
+
+    b = UARTBridge.__new__(UARTBridge)
+    import collections
+    b.mock, b.timeout, b._pending, b._last_cmd = False, 2.0, collections.deque(), ""
+    b._ser = FakeSerial(reply)
+    return b
+
+
+def test_show_image_sends_header_then_payload_and_waits_for_ack():
+    b = _bridge(b"ACK:IMG\n")
+    assert b.show_image(b"\xff\xd8JPEG\xff\xd9", "LIVE: test") is True
+    header, _, payload = b._ser.written.partition(b"\n")
+    assert header == b"CMD:IMG:8:LIVE  test"          # ':' cannot end the length
+    assert payload == b"\xff\xd8JPEG\xff\xd9"
+
+
+def test_show_image_reports_an_esp32_error():
+    b = _bridge(b"ERR:IMG_DECODE\n")
+    assert b.show_image(b"\xff\xd8\xff\xd9") is False

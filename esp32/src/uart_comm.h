@@ -18,6 +18,13 @@
 //   CMD:SHOW:WARNING:<title>|<message>
 //   CMD:SHOW:HOME            (back to the ESP32's own status screen)
 //
+// Pi -> ESP32 camera frame (binary payload follows the line):
+//   CMD:IMG:<len>:<caption>\n<len bytes of baseline JPEG>
+//       The image is drawn at the top-left. The caption, if any, goes in a
+//       strip under it. Replies ACK:IMG once it is on the glass, or
+//       ERR:IMG_SIZE / ERR:IMG_TIMEOUT / ERR:IMG_DECODE. The Pi waits for
+//       the reply before sending the next frame, which is the flow control.
+//
 // ESP32 -> Pi responses:
 //   DATA:BIOSENSOR:<analyte>:<status>:<peak_current_ua>,<peak_voltage_v>,<re_voltage_v>,<raw_json>
 //       analyte H2O2 | NO3, status OK | SATURATED | NO_SIGNAL
@@ -25,6 +32,7 @@
 //   DATA:BUTTON:<1|2|3>
 //   DATA:STATUS:OK                    (only when every subsystem initialised)
 //   DATA:STATUS:DEGRADED:<reason>     (a subsystem failed to initialise)
+//   ACK:IMG                           (a CMD:IMG frame is on the glass)
 //   ERR:<msg>
 class UartComm {
 public:
@@ -35,6 +43,11 @@ public:
 
     // Return a complete command line (without newline) or "" if none ready.
     String readCommand();
+
+    // Read exactly n raw bytes (an image payload). Gives up when nothing
+    // arrives for timeoutMs. dst == nullptr reads and discards.
+    bool readExact(uint8_t* dst, size_t n, uint32_t timeoutMs);
+    void sendImageAck();
 
     // Response senders.
     void sendBiosensor(const char* analyte, const char* status,

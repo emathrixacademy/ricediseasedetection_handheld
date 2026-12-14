@@ -251,6 +251,48 @@ class LCDDriver:
         self._send("HOME")
         self._show(img, "clear")
 
+    @staticmethod
+    def encode_preview(frame, size=None, max_bytes=None, bgr=True):
+        """A camera frame as a baseline JPEG the ESP32 can decode.
+
+        ``frame`` is an HxWx3 uint8 array. Picamera2's "RGB888" format is
+        laid out B, G, R in memory, hence ``bgr``. The frame is scaled to
+        cover ``size`` and centre-cropped, so nothing is squashed. Quality is
+        stepped down until the JPEG fits ``max_bytes``. Returns bytes, or
+        None if it never fits.
+        """
+        import io
+        size = size or config.PREVIEW_SIZE
+        max_bytes = max_bytes or config.PREVIEW_MAX_BYTES
+        arr = frame[..., ::-1] if bgr else frame
+        img = Image.fromarray(arr[..., :3].copy())
+        w, h = size
+        scale = max(w / img.width, h / img.height)
+        img = img.resize((max(w, round(img.width * scale)),
+                          max(h, round(img.height * scale))), Image.BILINEAR)
+        left, top = (img.width - w) // 2, (img.height - h) // 2
+        img = img.crop((left, top, left + w, top + h))
+        for quality in (70, 55, 40, 25):
+            buf = io.BytesIO()
+            img.save(buf, "JPEG", quality=quality, progressive=False)
+            if buf.tell() <= max_bytes:
+                return buf.getvalue()
+        return None
+
+    def show_image(self, frame, caption="", bgr=True):
+        """Show a camera frame. esp32 target only; returns True when drawn."""
+        if self.target != "esp32" or self.uart is None or self.mock:
+            return False
+        jpeg = self.encode_preview(frame, bgr=bgr)
+        if jpeg is None:
+            return False
+        try:
+            return self.uart.show_image(jpeg, caption)
+        except Exception as exc:
+            print(f"[LCDDriver] could not send camera frame: "
+                  f"{type(exc).__name__}: {exc}")
+            return False
+
     def show_status(self, status):
         """Show a status dict, one ``key: value`` per line."""
         if not isinstance(status, dict):

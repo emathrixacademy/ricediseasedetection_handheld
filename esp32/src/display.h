@@ -91,6 +91,13 @@ public:
                       const String actions[], uint8_t n);
     void showPiWarning(const String& title, const String& message);
 
+    // A camera frame from the Pi (CMD:IMG): a baseline JPEG, drawn at the
+    // top-left, with the caption in a strip underneath. The strip is only
+    // repainted when the caption changes or the previous screen was not a
+    // frame, so a live preview does not flicker. Returns false if the JPEG
+    // would not decode.
+    bool showJpeg(const uint8_t* data, size_t len, const String& caption);
+
     // ----- state the status screen draws -----
     void setAfe(bool adcOk, bool dacOk);
     void setBattery(float volts, bool valid);
@@ -141,6 +148,8 @@ private:
 
     uint8_t  rotation_;
     bool     onStatusScreen_;
+    bool     onImage_;                // last screen drawn was a camera frame
+    String   imageCaption_;           // caption currently in the strip
     uint32_t lastTickMs_;
 
     // Last values actually painted, so tick() can leave a row alone when

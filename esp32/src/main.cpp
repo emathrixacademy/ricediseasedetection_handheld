@@ -126,9 +126,41 @@ static void handleShow(const String& rest) {
     }
 }
 
+// ----- camera frames (CMD:IMG:<len>:<caption>, then <len> JPEG bytes) -----
+//
+// The payload is read straight out of Serial2 right after its header line,
+// so it never passes through the line reader. Always answered, because the
+// Pi waits for the reply before it sends the next frame.
+static uint8_t imgBuf[IMG_MAX_BYTES];
+
+static void handleImage(const String& rest) {
+    const int colon = rest.indexOf(':');
+    const long len = (colon < 0 ? rest : rest.substring(0, colon)).toInt();
+    const String caption = colon < 0 ? String("") : rest.substring(colon + 1);
+    // Give the link about twice the time the bytes need at full speed.
+    const uint32_t quietMs = 200;
+
+    if (len <= 0 || len > IMG_MAX_BYTES) {
+        if (len > 0) uart.readExact(nullptr, (size_t)len, quietMs);  // skip it
+        uart.sendError("IMG_SIZE");
+        return;
+    }
+    if (!uart.readExact(imgBuf, (size_t)len, quietMs)) {
+        uart.sendError("IMG_TIMEOUT");
+        return;
+    }
+    if (display.showJpeg(imgBuf, (size_t)len, caption)) {
+        uart.sendImageAck();
+    } else {
+        uart.sendError("IMG_DECODE");
+    }
+}
+
 // Dispatch a single command line from the Pi.
 static void dispatch(const String& cmd) {
-    if (cmd.startsWith("CMD:SHOW:")) {
+    if (cmd.startsWith("CMD:IMG:")) {
+        handleImage(cmd.substring(8));
+    } else if (cmd.startsWith("CMD:SHOW:")) {
         handleShow(cmd.substring(9));
     } else if (cmd == "CMD:SCAN" || cmd == "CMD:SCAN:H2O2") {
         handleScan(DPV_H2O2);
