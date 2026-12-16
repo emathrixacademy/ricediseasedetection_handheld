@@ -24,7 +24,7 @@ except Exception:
     _PIL_AVAILABLE = False
 
 from .. import config
-from .select import resolve, to_rgb
+from .select import autofocus, resolve, to_rgb
 
 
 class RGBCapture:
@@ -48,6 +48,7 @@ class RGBCapture:
                 )
                 self._cam.configure(cfg)
                 self._cam.start()
+                autofocus(self._cam)
             except Exception as exc:  # hardware not present at runtime
                 print(f"[RGBCapture] hardware init failed, using mock: {exc}")
                 self.mock = True

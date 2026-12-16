@@ -178,9 +178,11 @@ NIR_CAMERA_NUM = _cam_env("NIR_CAMERA_NUM")   # None = auto (the NoIR one)
 # NDVI from the filtered NoIR camera. With a red-blocking (blue/"infragram")
 # filter the sensor's red channel sees NIR and blue sees visible light: set
 # NIR=0, VIS=2. With a blue-blocking (red) filter it is the other way round,
-# the default here: NIR in blue (2), visible red in red (0).
-NDVI_NIR_CHANNEL = int(os.getenv("NDVI_NIR_CHANNEL", "2"))
-NDVI_VIS_CHANNEL = int(os.getenv("NDVI_VIS_CHANNEL", "0"))
+# NIR in blue (2), visible red in red (0).
+# The handheld has a BLUE filter on its NoIR camera, so the default is the
+# blue-filter one: NIR in red (0), visible in blue (2).
+NDVI_NIR_CHANNEL = int(os.getenv("NDVI_NIR_CHANNEL", "0"))
+NDVI_VIS_CHANNEL = int(os.getenv("NDVI_VIS_CHANNEL", "2"))
 
 INFERENCE_RESOLUTION = (224, 224)    # size fed to the models
 CAPTURE_RESOLUTION = (640, 480)      # native capture size

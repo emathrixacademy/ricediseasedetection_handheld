@@ -19,6 +19,18 @@ def to_rgb(frame):
     return np.ascontiguousarray(frame[..., 2::-1])
 
 
+def autofocus(cam):
+    """Continuous autofocus on a Camera Module 3 (imx708). Best effort.
+
+    Left alone, the imx708 holds its lens at a fixed far position, so a
+    leaf 10 to 30 cm away is out of focus -- the blur seen in the preview.
+    """
+    try:
+        cam.set_controls({"AfMode": 2})      # libcamera AfModeContinuous
+    except Exception as exc:  # noqa: BLE001  (a fixed-focus module has no AF)
+        print(f"[camera] autofocus not available: {exc}")
+
+
 def _models(infos):
     return [str(i.get("Model", "")).lower() for i in infos]
 

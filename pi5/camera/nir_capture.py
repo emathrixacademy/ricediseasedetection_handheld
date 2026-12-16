@@ -23,7 +23,7 @@ except Exception:
     _PIL_AVAILABLE = False
 
 from .. import config
-from .select import resolve, to_rgb
+from .select import autofocus, resolve, to_rgb
 
 
 class NIRCapture:
@@ -47,6 +47,7 @@ class NIRCapture:
                 )
                 self._cam.configure(cfg)
                 self._cam.start()
+                autofocus(self._cam)
             except Exception as exc:
                 print(f"[NIRCapture] hardware init failed, using mock: {exc}")
                 self.mock = True
