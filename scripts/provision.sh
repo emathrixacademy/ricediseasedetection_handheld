@@ -188,7 +188,8 @@ echo "mmcblk0" | sudo tee /sys/block/mmcblk0/queue/scheduler >/dev/null 2>&1 || 
 
 # MENU -> SHUT DOWN? -> SCAN powers the Pi off; this hook puts
 # "SAFE TO SWITCH OFF" on the ESP32's screen once the card is unmounted.
-if sudo install -m 755 "$REPO_DIR/deploy/pi/ricescanner-safe-off" \
+# -D: Trixie does not ship the system-shutdown folder; systemd still runs it.
+if sudo install -D -m 755 "$REPO_DIR/deploy/pi/ricescanner-safe-off" \
         /usr/lib/systemd/system-shutdown/ricescanner-safe-off; then
     ok "shutdown hook installed (SAFE TO SWITCH OFF on the TFT)"
 else
