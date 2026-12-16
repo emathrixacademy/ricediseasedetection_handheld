@@ -529,8 +529,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, "not found", "text/plain")
         body = self.rfile.read(n)
         if path == "/label/login":
-            given = urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("password", [""])[0]
-            if labeler.password_ok(given):
+            form = urllib.parse.parse_qs(body.decode("utf-8", "replace"))
+            if labeler.login_ok(form.get("username", [""])[0], form.get("password", [""])[0]):
                 return self._send(303, "", headers=dict(self.PRIVATE, Location="/label",
                                                        **{"Set-Cookie": labeler.cookie_value()}))
             time.sleep(1.5)                          # slow down guessing

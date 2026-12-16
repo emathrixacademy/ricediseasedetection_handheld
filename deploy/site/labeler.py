@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 
 PASSWORD = os.environ.get("LABEL_PASSWORD", "")
+USERNAME = os.environ.get("LABEL_USER", "")
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 PHOTOS = DATA_DIR / "farm_photos"
 LABELS_CSV = DATA_DIR / "farm_labels.csv"
@@ -53,11 +54,18 @@ def enabled() -> bool:
 
 
 def _token() -> str:
-    return hmac.new(PASSWORD.encode(), b"rice-scanner-labels", hashlib.sha256).hexdigest()
+    return hmac.new((USERNAME + "|" + PASSWORD).encode(), b"rice-scanner-labels",
+                    hashlib.sha256).hexdigest()
 
 
 def password_ok(given: str) -> bool:
     return enabled() and hmac.compare_digest(given.encode(), PASSWORD.encode())
+
+
+def login_ok(user: str, given: str) -> bool:
+    """Username (LABEL_USER, if set) and password must both match."""
+    user_ok = hmac.compare_digest(user.strip().lower().encode(), USERNAME.lower().encode())
+    return password_ok(given) and (user_ok or not USERNAME)
 
 
 def signed_in(cookie_header: str) -> bool:
@@ -131,6 +139,8 @@ def labels_csv_bytes() -> bytes:
 LOGIN = """<h1>Photo labelling</h1>
 <p class="muted">Team only. The farm photos are private.</p>
 {msg}<form method="post" action="/label/login" style="display:flex;gap:8px;flex-wrap:wrap">
+<input name="username" placeholder="Username" autocomplete="username" required
+style="flex:1;min-width:160px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">
 <input type="password" name="password" placeholder="Password" autocomplete="current-password" required
 style="flex:1;min-width:200px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">
 <button class="big" style="margin:0;border:0;cursor:pointer;padding:10px 20px">Sign in</button></form>"""
@@ -193,7 +203,7 @@ document.onkeydown=e=>{if(e.target.tagName==='INPUT')return;const l=LABELS.find(
 
 
 def login_body(error: bool = False) -> str:
-    msg = '<p class="note">Wrong password.</p>' if error else ""
+    msg = '<p class="note">Wrong username or password.</p>' if error else ""
     return LOGIN.format(msg=msg)
 
 

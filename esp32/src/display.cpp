@@ -10,7 +10,7 @@ static const uint16_t C_BG      = ILI9341_BLACK;
 static const uint16_t C_BAR     = 0x018C;   // dark slate header
 static const uint16_t C_RULE    = 0x2124;   // hairline under the header
 static const uint16_t C_TEXT    = ILI9341_WHITE;
-static const uint16_t C_LABEL   = 0x8410;   // grey
+static const uint16_t C_LABEL   = 0xC618;   // light grey: 0x8410 was unreadable at arm's length
 static const uint16_t C_OK      = 0x07E0;   // green
 static const uint16_t C_WARN    = 0xFD20;   // amber
 static const uint16_t C_FAULT   = 0xF800;   // red
@@ -54,8 +54,13 @@ static Layout layoutFor(int16_t w, int16_t h) {
     L.cardH   = avail / CARDS;
     L.cardY0  = top;
 
+    int16_t gap = 6;
     if (L.cardH >= 76 && w >= 220) {
         L.labelSize = 2; L.valueSize = 4;
+    } else if (L.cardH >= 54 && w >= 300) {
+        // The handheld: 320 x 240 gives 56 px cards. Size-2 labels and
+        // size-3 values with 3 px gaps leave room for the detail line.
+        L.labelSize = 2; L.valueSize = 3; gap = 3;
     } else if (L.cardH >= 56 && w >= 220) {
         L.labelSize = 1; L.valueSize = 3;
     } else {
@@ -63,8 +68,8 @@ static Layout layoutFor(int16_t w, int16_t h) {
     }
     L.titleSize = (w >= 220) ? 3 : 2;
 
-    L.valueDy  = L.labelSize * 8 + 6;
-    L.detailDy = L.valueDy + L.valueSize * 8 + 6;
+    L.valueDy  = L.labelSize * 8 + gap;
+    L.detailDy = L.valueDy + L.valueSize * 8 + gap;
     return L;
 }
 
@@ -403,8 +408,11 @@ void Display::drawHeader(const String& title, uint16_t bar, uint16_t ink) {
     tft_.fillScreen(C_BG);
     tft_.fillRect(0, 0, tft_.width(), HEADER_H, bar);
     tft_.setTextColor(ink);
-    tft_.setTextSize(L.titleSize > 2 ? 2 : L.titleSize);
-    tft_.setCursor(MARGIN, (HEADER_H - 16) / 2);
+    // Size 3 (18 px a character) when the title fits across, else size 2.
+    uint8_t ts = L.titleSize;
+    while (ts > 2 && (int16_t)title.length() * 6 * ts > tft_.width() - 2 * MARGIN) ts--;
+    tft_.setTextSize(ts);
+    tft_.setCursor(MARGIN, (HEADER_H - 8 * ts) / 2);
     tft_.print(title);
 }
 
@@ -436,12 +444,12 @@ int16_t Display::printWrapped(const String& text, int16_t x, int16_t y,
 }
 
 void Display::drawSimBanner() {
-    const int16_t h = 18, y = tft_.height() - h;
+    const int16_t h = 22, y = tft_.height() - h;
     tft_.fillRect(0, y, tft_.width(), h, C_WARN);
-    tft_.setTextSize(1);
+    tft_.setTextSize(2);
     tft_.setTextColor(ILI9341_BLACK);
-    tft_.setCursor(MARGIN, y + 5);
-    tft_.print("SIMULATED - not a reading");
+    tft_.setCursor(MARGIN, y + 3);
+    tft_.print("SIMULATED DATA");
 }
 
 void Display::showPiStatus(const String& title, const String keys[],
@@ -453,17 +461,22 @@ void Display::showPiStatus(const String& title, const String keys[],
     // Values in size 3 (18 px a character) where the screen is wide enough:
     // 16 characters across 320 px, and four label/value pairs still fit
     // above the footer. A 240 px screen keeps size 2.
-    const uint8_t vSize = tft_.width() >= 300 ? 3 : 2;
-    int16_t y = HEADER_H + 10;
+    // Labels at size 2 (16 px tall) so they read at arm's length. Values at
+    // size 3 while three rows fit (16 + 24 px plus gaps, about 50 px each);
+    // a fourth row steps the values down to size 2 rather than dropping it.
+    const bool wide = tft_.width() >= 300;
+    const uint8_t lSize = wide ? 2 : 1;
+    const uint8_t vSize = (wide && n <= 3) ? 3 : 2;
+    int16_t y = HEADER_H + 8;
     const int16_t yMax = tft_.height() - FOOTER_H;
-    for (uint8_t i = 0; i < n && y < yMax - (8 * vSize + 16); i++) {
-        tft_.setTextSize(1);
+    for (uint8_t i = 0; i < n && y < yMax - (8 * lSize + 8 * vSize + 4); i++) {
+        tft_.setTextSize(lSize);
         tft_.setTextColor(C_LABEL);
         tft_.setCursor(MARGIN, y);
         String k = keys[i];
         k.toUpperCase();
         tft_.print(k);
-        y = printWrapped(values[i], MARGIN, y + 11, vSize, C_TEXT, 2, yMax) + 4;
+        y = printWrapped(values[i], MARGIN, y + 8 * lSize + 3, vSize, C_TEXT, 2, yMax) + 3;
     }
     drawFooter("EMX-2026-RICEBOT-02");
 }
@@ -479,35 +492,39 @@ void Display::showPiResult(const String& label, int percent, char tone, bool sim
 
     // The diagnosis in the largest type that still fits: size 3 holds 12
     // characters across 240 px, so "Bacterial leaf blight" wraps to two lines.
-    int16_t y = printWrapped(label, MARGIN, HEADER_H + 12, 3, C_TEXT, 3, yMax) + 6;
+    // The diagnosis is the one thing that must read from a distance: size 4
+    // (24 px a character, 12 across) when it fits on one line, else size 3.
+    const uint8_t dSize = (tft_.width() >= 300 && label.length() <= 12) ? 4 : 3;
+    int16_t y = printWrapped(label, MARGIN, HEADER_H + 10, dSize, C_TEXT, 3, yMax) + 4;
 
     percent = constrain(percent, 0, 100);
-    tft_.setTextSize(1);
-    tft_.setTextColor(C_LABEL);
-    tft_.setCursor(MARGIN, y);
-    tft_.print("CONFIDENCE");
     tft_.setTextSize(2);
+    tft_.setTextColor(C_LABEL);
+    tft_.setCursor(MARGIN, y + 4);
+    tft_.print("CONFIDENCE");
+    tft_.setTextSize(3);
     tft_.setTextColor(C_TEXT);
     const String pct = String(percent) + "%";
-    tft_.setCursor(tft_.width() - MARGIN - pct.length() * 12, y - 4);
+    tft_.setCursor(tft_.width() - MARGIN - pct.length() * 18, y);
     tft_.print(pct);
-    y += 16;
+    y += 28;
     const int16_t barW = tft_.width() - 2 * MARGIN;
     tft_.fillRoundRect(MARGIN, y, barW, 12, 6, C_RULE);
     if (percent > 0) {
         tft_.fillRoundRect(MARGIN, y, max<int16_t>(12, barW * percent / 100), 12, 6, accent);
     }
-    y += 26;
+    y += 20;
 
-    for (uint8_t i = 0; i < n && y + 14 <= yMax; i++) {
-        tft_.setTextSize(1);
+    // Detail rows at size 2: label left, value right-aligned.
+    for (uint8_t i = 0; i < n && y + 16 <= yMax; i++) {
+        tft_.setTextSize(2);
         tft_.setTextColor(C_LABEL);
         tft_.setCursor(MARGIN, y);
         tft_.print(keys[i]);
         tft_.setTextColor(C_TEXT);
-        tft_.setCursor(tft_.width() - MARGIN - values[i].length() * 6, y);
+        tft_.setCursor(tft_.width() - MARGIN - values[i].length() * 12, y);
         tft_.print(values[i]);
-        y += 18;
+        y += 21;
     }
     if (sim) drawSimBanner();
 }
@@ -518,24 +535,26 @@ void Display::showPiAdvice(const String& title, char tone, bool reviewed, bool s
     onStatusScreen_ = false;
     onImage_ = false;
     const uint16_t accent = toneColour(tone);
-    drawHeader("WHAT TO DO", accent, ILI9341_BLACK);
-    const int16_t yMax = tft_.height() - (sim ? 22 : 4) - (reviewed ? 0 : 14);
+    // "Draft" rides in the header instead of a line of its own, so the
+    // actions get the whole screen.
+    drawHeader(reviewed ? "WHAT TO DO" : "WHAT TO DO - DRAFT", accent, ILI9341_BLACK);
+    const int16_t yMax = tft_.height() - (sim ? 24 : 4);
 
-    int16_t y = printWrapped(title, MARGIN, HEADER_H + 10, 2, C_TEXT, 2, yMax) + 6;
-    for (uint8_t i = 0; i < n && y + 10 <= yMax; i++) {
+    // Everything at size 2 (12 x 16 px a character): four two-line actions
+    // fill the 320 x 240 screen exactly. With fewer actions the title gets
+    // size 3.
+    const bool wide = tft_.width() >= 300;
+    const uint8_t tSize = (wide && n <= 3 && title.length() <= 16) ? 3 : 2;
+    const uint8_t aSize = wide ? 2 : 1;
+    int16_t y = printWrapped(title, MARGIN, HEADER_H + 6, tSize, C_TEXT, 2, yMax) + 2;
+    for (uint8_t i = 0; i < n && y + 8 * aSize <= yMax; i++) {
         // Numbered dot, then the action wrapped beside it.
-        tft_.fillCircle(MARGIN + 6, y + 6, 7, accent);
-        tft_.setTextSize(1);
+        tft_.fillCircle(MARGIN + 8, y + 7, 9, accent);
+        tft_.setTextSize(aSize);
         tft_.setTextColor(ILI9341_BLACK);
-        tft_.setCursor(MARGIN + 4, y + 3);
+        tft_.setCursor(MARGIN + 3, y + (aSize == 2 ? 0 : 3));
         tft_.print(i + 1);
-        y = printWrapped(actions[i], MARGIN + 20, y, 1, C_TEXT, 4, yMax) + 6;
-    }
-    if (!reviewed) {
-        tft_.setTextSize(1);
-        tft_.setTextColor(C_LABEL);
-        tft_.setCursor(MARGIN, yMax + 2);
-        tft_.print("Draft advice - not yet reviewed");
+        y = printWrapped(actions[i], MARGIN + 24, y, aSize, C_TEXT, 3, yMax) + 2;
     }
     if (sim) drawSimBanner();
 }

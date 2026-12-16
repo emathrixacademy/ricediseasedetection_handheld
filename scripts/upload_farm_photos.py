@@ -6,7 +6,7 @@ public). Each one is shrunk to at most 1600 px on its long side first: plenty
 to judge a leaf by, and about a tenth of the 1.3 GB of phone originals.
 Photos already on the site are skipped, so it is safe to run again.
 
-    set LABEL_PASSWORD=...          (PowerShell: $env:LABEL_PASSWORD = "...")
+    PowerShell:  $env:LABEL_USER = "..."; $env:LABEL_PASSWORD = "..."
     python scripts/upload_farm_photos.py
     python scripts/upload_farm_photos.py --dir "other folder" --site https://...
 """
@@ -38,7 +38,8 @@ def shrink(path, long_side=1600):
 def already_there(site, password):
     """Names on the site, via a signed-in state request."""
     req = urllib.request.Request(f"{site}/label/login", method="POST",
-                                 data=urllib.parse.urlencode({"password": password}).encode())
+                                 data=urllib.parse.urlencode({"username": os.environ.get("LABEL_USER", ""),
+                                                         "password": password}).encode())
 
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *a, **k):
