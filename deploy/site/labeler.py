@@ -27,9 +27,12 @@ USERNAME = os.environ.get("LABEL_USER", "")
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 PHOTOS = DATA_DIR / "farm_photos"
 LABELS_CSV = DATA_DIR / "farm_labels.csv"
+SUGGEST = DATA_DIR / "farm_suggestions.json"   # the model's guesses (scripts/suggest_labels.py)
 COOKIE = "rs_label"
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,120}\.(jpe?g|png)$", re.I)
-FIELDS = ["file", "label", "labelled_by", "note", "time"]
+# "suggested": what the model proposed when the person labelled the photo, so
+# it can be measured later how often people just accepted the suggestion.
+FIELDS = ["file", "label", "labelled_by", "note", "time", "suggested"]
 
 # (key, stored value, button text): the model's five classes first, then the
 # rest, so a photo is never forced into a wrong box.
@@ -97,12 +100,13 @@ def read_labels() -> dict:
         return {r["file"]: r for r in csv.DictReader(f)}
 
 
-def save_label(file: str, label: str, who: str, note: str) -> None:
+def save_label(file: str, label: str, who: str, note: str, suggested: str = "") -> None:
     with _lock:
         rows = read_labels()
         if label:
             rows[file] = {"file": file, "label": label, "labelled_by": who[:60],
-                          "note": note[:200], "time": time.strftime("%Y-%m-%d %H:%M")}
+                          "note": note[:200], "time": time.strftime("%Y-%m-%d %H:%M"),
+                          "suggested": suggested if suggested in VALID else ""}
         else:
             rows.pop(file, None)
         tmp = LABELS_CSV.with_suffix(".tmp")
@@ -124,9 +128,30 @@ def save_photo(name: str, data: bytes) -> str:
     return name
 
 
+def read_suggestions() -> dict:
+    try:
+        return json.loads(SUGGEST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def save_suggestions(body: bytes) -> int:
+    """{photo: {"label": ..., "confidence": 0..1}} from scripts/suggest_labels.py."""
+    data = json.loads(body)
+    clean = {}
+    for name, v in data.items():
+        if NAME_OK.match(name) and isinstance(v, dict) and v.get("label") in VALID:
+            clean[name] = {"label": v["label"], "confidence": round(float(v.get("confidence", 0)), 3)}
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = SUGGEST.with_suffix(".tmp")
+    tmp.write_text(json.dumps(clean), encoding="utf-8")
+    os.replace(tmp, SUGGEST)
+    return len(clean)
+
+
 def state() -> str:
     rows = {k: {"label": v["label"], "note": v.get("note", "")} for k, v in read_labels().items()}
-    return json.dumps({"files": photos(), "rows": rows})
+    return json.dumps({"files": photos(), "rows": rows, "suggest": read_suggestions()})
 
 
 def labels_csv_bytes() -> bytes:
@@ -156,7 +181,9 @@ APP_CSS = """main.wide{max-width:1200px}
 .lb{display:flex;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
 background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .lb kbd{font:12px monospace;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--muted)}
-.lb.on{border-color:var(--brand);outline:2px solid var(--brand)}.row{display:flex;gap:8px}.row .lb{flex:1;justify-content:center}
+.lb.on{border-color:var(--brand);outline:2px solid var(--brand)}
+.lb.sug{border:2px dashed var(--brand)}.lb .pct{margin-left:auto;font-size:12px;color:var(--muted)}
+.sugline{padding:8px 10px;border-radius:10px;background:var(--line);font-size:14px}.row{display:flex;gap:8px}.row .lb{flex:1;justify-content:center}
 .lab input{font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--brand)}"""
 
@@ -165,28 +192,37 @@ APP = """<h1>Photo labelling</h1>
 &middot; <a href="#" id="out">Sign out</a></p><div class="bar"><i id="prog"></i></div>
 <div class="lab"><div class="photo"><img id="img" alt="farm photo"></div><div class="side">
 <input id="who" placeholder="Your name (who is labelling)"><div id="name" class="muted"></div>
+<div id="sug" class="sugline" hidden></div>
 <div id="btns" class="side"></div><input id="note" placeholder="Note (optional)">
 <div class="row"><button class="lb" id="prev">&larr; Back</button><button class="lb" id="next">Next &rarr;</button></div>
 <button class="lb" id="unl" style="justify-content:center">Next unlabelled (U)</button>
 <button class="lb" id="clr" style="justify-content:center">Clear this label</button>
-<p class="muted">Saved after every click. Keys: 1&ndash;9 and 0 pick a label, &larr; &rarr; move, U skips to the
+<p class="muted">Saved after every click. <b>Enter</b> accepts the model's suggestion (dashed box)
+&mdash; only if you agree: it is a guess, and a wrong suggestion accepted teaches the model its own
+mistake. Keys: 1&ndash;9 and 0 pick a label, &larr; &rarr; move, U skips to the
 next unlabelled photo. Click the photo to zoom.</p></div></div>
 <script>
-const LABELS=__LABELS__;let files=[],rows={},i=0;const $=id=>document.getElementById(id);
+const LABELS=__LABELS__;let files=[],rows={},sug={},i=0;const $=id=>document.getElementById(id);
 try{$('who').value=localStorage.getItem('who')||''}catch(e){}
 $('who').onchange=()=>{try{localStorage.setItem('who',$('who').value)}catch(e){}};
 LABELS.forEach(([k,v,t])=>{const b=document.createElement('button');b.className='lb';b.dataset.v=v;
  b.innerHTML='<kbd>'+k+'</kbd>'+t;b.onclick=()=>pick(v);$('btns').appendChild(b)});
 async function load(){const r=await fetch('/label/api/state');if(r.status===401){location.reload();return}
- const s=await r.json();files=s.files;rows=s.rows;
+ const s=await r.json();files=s.files;rows=s.rows;sug=s.suggest||{};
  if(!files.length){$('count').textContent='No photos uploaded yet.';return}
  i=Math.max(0,files.findIndex(f=>!rows[f]));show()}
 function show(){const f=files[i];$('img').src='/label/photo/'+encodeURIComponent(f);$('img').classList.remove('zoom');
  $('name').textContent=(i+1)+' / '+files.length+'  \\u00b7  '+f;const r=rows[f]||{};$('note').value=r.note||'';
  document.querySelectorAll('#btns .lb').forEach(b=>b.classList.toggle('on',b.dataset.v===r.label));
+ const g=sug[f];document.querySelectorAll('#btns .lb').forEach(b=>{b.classList.toggle('sug',!!g&&b.dataset.v===g.label);
+  const p=b.querySelector('.pct');if(p)p.remove();if(g&&b.dataset.v===g.label){const q=document.createElement('span');q.className='pct';
+  q.textContent=Math.round(100*g.confidence)+'%';b.appendChild(q)}});
+ const L=g&&LABELS.find(x=>x[1]===g.label);$('sug').hidden=!g;
+ if(g)$('sug').textContent='Model suggests: '+(L?L[2]:g.label)+' ('+Math.round(100*g.confidence)+'%). Press Enter if you agree.';
  const n=Object.keys(rows).length;$('count').textContent=n+' of '+files.length+' labelled';
  $('prog').style.width=(100*n/files.length)+'%';if(i+1<files.length){new Image().src='/label/photo/'+encodeURIComponent(files[i+1])}}
-async function save(label){const f=files[i];const body={file:f,label,who:$('who').value,note:$('note').value};
+async function save(label){const f=files[i];const body={file:f,label,who:$('who').value,note:$('note').value,
+ suggested:(sug[f]||{}).label||''};
  const r=await fetch('/label/api/label',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!r.ok){alert('Not saved: '+await r.text());return false}
  if(label)rows[f]={label,note:body.note};else delete rows[f];return true}
@@ -198,7 +234,8 @@ $('clr').onclick=async()=>{if(await save(''))show()};$('img').onclick=()=>$('img
 $('out').onclick=async e=>{e.preventDefault();await fetch('/label/logout',{method:'POST'});location.reload()};
 document.onkeydown=e=>{if(e.target.tagName==='INPUT')return;const l=LABELS.find(x=>x[0]===e.key);
  if(l)pick(l[1]);else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='ArrowRight')$('next').click();
- else if(e.key.toLowerCase()==='u')$('unl').click()};load();
+ else if(e.key.toLowerCase()==='u')$('unl').click();
+ else if(e.key==='Enter'&&sug[files[i]]){e.preventDefault();pick(sug[files[i]].label)}};load();
 </script>"""
 
 

@@ -14,6 +14,17 @@ Send whatever was made with `bash scripts/deploy_models.sh` (keeps the old files
 `pi5/models/previous/` on the Pi). Nothing installs itself if it does not beat what
 is there; each script prints why.
 
+## 0. Faster labelling: the model's suggestions
+
+```
+python scripts/suggest_labels.py        # the model's guess for every farm photo -> the /label page
+```
+
+On the label page the suggested button is outlined (dashed) with its confidence;
+**Enter** accepts it. Accept only what you agree with: the model has not seen this farm
+yet (on its first run it called about half the farm photos rice blast). Each label
+records what was suggested, so acceptance can be audited.
+
 ## 1. RGB model with the farm photos
 
 ```
@@ -33,6 +44,12 @@ python training/train_farm.py --export     # install if not worse on the farm te
   each file name with the original's name (e.g. `IMG_1234_rot90.jpg`): copies of
   validation/test photos are then refused automatically, so the test stays honest.
   Do not put augmented copies anywhere else.
+* **Augmentation:** 10 changed copies of every farm training photo are made automatically
+  (`--augment 10`; `training/augment_farm.py`: mirror, tilt up to 15 degrees cropped
+  inside, zoom, light, white balance, blur, noise; never hue, because yellowing is the
+  nitrogen symptom). Copies are made after the split, so no copy of a test photo exists.
+* **Pseudo-labels (optional):** `--pseudo` adds unlabelled photos the model is >= 95 %
+  sure of, to training only; photos of the same plant as a test photo are refused.
 * Colour features (`pi5/ai/leaf_features.py`: green/yellow/brown/grey shares, VARI,
   ExG, hue) are fitted as a second model; its blend weight is chosen on the farm
   validation photos. Weight 0 = not used.

@@ -546,6 +546,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, labeler.save_photo(name, body), "text/plain")
             except ValueError as exc:
                 return self._send(400, str(exc), "text/plain")
+        if path == "/label/suggestions":             # scripts/suggest_labels.py
+            if not labeler.password_ok(self.headers.get("X-Label-Password", "")):
+                time.sleep(1.5)
+                return self._send(401, "wrong password", "text/plain")
+            try:
+                return self._send(200, f"{labeler.save_suggestions(body)} suggestions", "text/plain")
+            except (ValueError, OSError) as exc:
+                return self._send(400, str(exc), "text/plain")
         if not labeler.signed_in(self.headers.get("Cookie", "")):
             return self._send(401, "sign in first", "text/plain")
         if path == "/label/api/label":
@@ -554,7 +562,8 @@ class Handler(BaseHTTPRequestHandler):
                 file, label = str(d.get("file", "")), str(d.get("label", ""))
                 if file not in labeler.photos() or (label and label not in labeler.VALID):
                     return self._send(400, "bad label or file", "text/plain")
-                labeler.save_label(file, label, str(d.get("who", "")), str(d.get("note", "")))
+                labeler.save_label(file, label, str(d.get("who", "")), str(d.get("note", "")),
+                                   str(d.get("suggested", "")))
                 return self._send(200, "ok", "text/plain", self.PRIVATE)
             except (ValueError, OSError) as exc:
                 return self._send(500, f"not saved: {exc}", "text/plain")

@@ -17,7 +17,9 @@ What it does:
    are near-duplicates, or taken within BURST_SECONDS of each other, are one
    group, so one plant is never in both training and test. The farm test set
    is never trained on and never used to choose the model.
-3. Adds the team's augmented copies (--augmented, class sub-folders) to
+3. Makes --augment (default 10) changed copies of each farm TRAINING photo
+   (augment_farm.py: rotation, crop/zoom, light, white balance, blur, noise;
+   never hue), and adds the team's augmented copies (--augmented, class sub-folders) to
    TRAINING only. A copy whose name starts with the name of a farm val/test
    photo is refused, so an augmented test photo cannot leak into training.
 4. Trains on public + farm training photos (farm photos weighted up, so 500
@@ -54,6 +56,7 @@ import sample_tests as st  # noqa: E402
 from train_rgb import build_model, build_transforms  # noqa: E402
 from upload_farm_photos import DEFAULT_DIR as FARM_DIR, site_name  # noqa: E402
 from utils.split_dataset import assign_groups  # noqa: E402
+from augment_farm import augment_items  # noqa: E402
 from pi5.ai import leaf_features as lf  # noqa: E402
 from pi5.ai.leaf_features import leaf_features  # noqa: E402
 
@@ -67,6 +70,8 @@ CALIB = os.path.join(HERE, "models", "hailo_calib.npy")
 AUG_DIR = os.path.join(HERE, "dataset", "augmented")
 FEATURE_MODEL = os.path.join(ROOT, "pi5", "models", "feature_model.json")
 ALPHAS = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+FARM_SOURCES = ("farm", "augmented", "pseudo")
+SUGGESTIONS = os.path.join(FARM, "suggestions.csv")
 
 
 # --------------------------------------------------------------------------------------------
@@ -209,6 +214,39 @@ def augmented_items(aug_dir, held_out_names):
     return items, refused
 
 
+def pseudo_items(suggestions_csv, labels, photo_dirs, held_out, min_conf):
+    """Unlabelled farm photos the model is very sure of, for TRAINING only.
+
+    A pseudo-label can only repeat what the model already believes, so it is
+    off by default, never used for validation or testing, and a photo taken
+    within BURST_SECONDS of, or near-identical to, a validation/test photo is
+    refused (it is probably the same plant).
+    """
+    by_name = originals(photo_dirs)
+    held_paths = [it[0] for it in held_out]
+    held_hash = (np.unpackbits(np.stack([st.dhash(p) for p in held_paths]), axis=1)
+                 if held_paths else None)
+    held_times = [t for it in held_out
+                  if (t := taken_at(by_name.get(it[4], ""))) is not None]
+    out, refused = [], 0
+    with open(suggestions_csv, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            name, cls = r["file"], r["suggested"]
+            if name in labels or cls not in CLASSES or float(r["confidence"]) < min_conf                     or name not in by_name:
+                continue
+            path = cached(by_name[name])
+            t = taken_at(by_name[name])
+            near_time = t is not None and any(abs(t - u) <= BURST_SECONDS for u in held_times)
+            near_look = held_hash is not None and                 int(np.min(np.count_nonzero(held_hash != np.unpackbits(st.dhash(path)), axis=1)))                 <= st.DUP_HAMMING
+            if near_time or near_look:
+                refused += 1
+                continue
+            out.append((path, CLASSES.index(cls), f"pseudo/{name}", "pseudo"))
+    print(f"[pseudo] {len(out)} model-labelled photos (>= {min_conf}) for training; "
+          f"{refused} refused (same plant as a validation/test photo)", flush=True)
+    return out
+
+
 # --------------------------------------------------------------------------------------------
 # Training
 
@@ -219,7 +257,7 @@ def train(items, val_items, epochs, lr, seed, init_from, farm_weight, out_path):
 
     torch.manual_seed(seed)
     tr_tf, va_tf = build_transforms(224, 3)
-    weights = [farm_weight if it[3] in ("farm", "augmented") else 1.0 for it in items]
+    weights = [farm_weight if it[3] in FARM_SOURCES else 1.0 for it in items]
     sampler = torch.utils.data.WeightedRandomSampler(weights, num_samples=len(items),
                                                      replacement=True,
                                                      generator=torch.Generator().manual_seed(seed))
@@ -324,7 +362,7 @@ def feature_stage(model, train_items, val_items, test_items, farm_weight):
     print("[features] measuring colour features...", flush=True)
     X = features_of(train_items)
     y = np.array([it[1] for it in train_items])
-    w = np.array([farm_weight if it[3] in ("farm", "augmented") else 1.0 for it in train_items])
+    w = np.array([farm_weight if it[3] in FARM_SOURCES else 1.0 for it in train_items])
     fm = lf.fit(X, y, len(CLASSES), sample_weight=w)
     fm.update({"classes": CLASSES, "features": lf.FEATURE_NAMES})
 
@@ -366,6 +404,12 @@ def main():
     ap.add_argument("--augmented", default=AUG_DIR,
                     help="team's augmented farm photos, <class>/<file> folders "
                          "(default training/dataset/augmented; skipped if empty)")
+    ap.add_argument("--augment", type=int, default=10,
+                    help="augmented copies made of each farm TRAINING photo (0 = none)")
+    ap.add_argument("--pseudo", nargs="?", const=SUGGESTIONS, default=None,
+                    help="also train on unlabelled photos the model is very sure of "
+                         "(scripts/suggest_labels.py CSV); off by default")
+    ap.add_argument("--pseudo-min", type=float, default=0.95)
     ap.add_argument("--sources", default=",".join(st.SOURCES), help="public datasets to keep")
     ap.add_argument("--cap", type=int, default=800, help="max public photos per source and class")
     ap.add_argument("--init-from", default=os.path.join(ROOT, "runs", "public_v3", "model.pt"))
@@ -397,22 +441,33 @@ def main():
         held = [it[4] for it in farm["val"] + farm["test"]]
         aug, refused = augmented_items(args.augmented, held)
 
-    train_items = public["train"] + [it[:4] for it in farm["train"]] + aug
+    own_aug = augment_items([it[:4] for it in farm["train"]], args.augment, args.seed,
+                            [it[4] for it in farm["train"]])
+    pseudo = (pseudo_items(args.pseudo, labels, args.photos or [FARM_DIR],
+                           farm["val"] + farm["test"], args.pseudo_min) if args.pseudo else [])
+    # An original and its copies together keep the weight of one farm photo.
+    farm_w = args.farm_weight / (1 + max(args.augment, 0))
+    train_items = public["train"] + [it[:4] for it in farm["train"]] + own_aug + aug + pseudo
     farm_val = [it[:4] for it in farm["val"]]
     farm_test = [it[:4] for it in farm["test"]]
     # Choose the epoch on farm photos when there are enough of them.
     val_items = farm_val if len(farm_val) >= 20 else farm_val + public["val"]
     print(f"[data] train {len(train_items)} (public {len(public['train'])}, farm "
-          f"{len(farm['train'])}, augmented {len(aug)}); val {len(val_items)}; "
+          f"{len(farm['train'])}, own copies {len(own_aug)}, team copies {len(aug)}, pseudo "
+          f"{len(pseudo)}); val {len(val_items)}; "
           f"farm test {len(farm_test)}", flush=True)
 
     model_path = os.path.join(args.run, "model.pt")
     model, best_val = train(train_items, val_items, args.epochs, args.lr, args.seed,
-                            args.init_from, args.farm_weight, model_path)
+                            args.init_from, farm_w, model_path)
 
     result = {"created": datetime.datetime.now().isoformat(timespec="seconds"),
               "classes": CLASSES, "farm": farm_info, "public_split": public_info,
-              "augmented": {"dir": args.augmented, "used": len(aug), "refused": refused},
+              "augmented": {"own_copies_per_photo": args.augment, "own_copies": len(own_aug),
+                            "team_dir": args.augmented, "team_used": len(aug),
+                            "team_refused": refused},
+              "pseudo": {"csv": args.pseudo, "min_confidence": args.pseudo_min,
+                         "used": len(pseudo)},
               "training": {"init_from": args.init_from, "epochs": args.epochs, "lr": args.lr,
                            "farm_weight": args.farm_weight, "seed": args.seed,
                            "best_val_accuracy": round(best_val, 4),
@@ -431,8 +486,7 @@ def main():
         print("[test] no farm test photos yet: the farm accuracy is UNKNOWN")
     print(f"[test] public test: {result['public_test']['accuracy']:.3f}", flush=True)
 
-    fm, result["feature_model"] = feature_stage(model, train_items, val_items, farm_test,
-                                                args.farm_weight)
+    fm, result["feature_model"] = feature_stage(model, train_items, val_items, farm_test, farm_w)
 
     os.makedirs(args.run, exist_ok=True)
     with open(os.path.join(args.run, "report.json"), "w", encoding="utf-8") as f:

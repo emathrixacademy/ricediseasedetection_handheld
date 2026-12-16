@@ -101,3 +101,19 @@ def test_predict_many_averages_frames_and_mirrors():
     both = clf.predict_many([img, img], flip=True)
     assert one["prediction"] == "a" and one["looks"] == 1
     assert both["looks"] == 4 and abs(both["probs"]["a"] - 0.5) < 1e-6
+
+
+def test_augment_keeps_size_and_has_no_blank_corners(tmp_path):
+    import random
+
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "training"))
+    import augment_farm
+    from PIL import Image
+
+    rng = np.random.default_rng(0)
+    base = Image.fromarray(rng.integers(0, 255, (400, 300, 3), dtype=np.uint8))
+    for k in range(20):
+        out = np.asarray(augment_farm.augment_once(base, random.Random(k)))
+        assert out.shape == (400, 300, 3)
+        for corner in (out[:3, :3], out[:3, -3:], out[-3:, :3], out[-3:, -3:]):
+            assert corner.std() > 5          # real texture, not a flat fill
