@@ -179,7 +179,7 @@ def sec_system():
           wire([(90, 218), (90, 248)], "bat"), wire([(90, 294), (90, 324)], "bat")]
     b.append(box(260, 40, 200, 150, "Raspberry Pi 5", ["4 GB", "cameras, AI models,", "fusion, database"]))
     b.append(wire([(160, 340), (220, 340), (220, 120), (260, 120)], "5v", "5 V / 5 A to USB-C", (226, 236)))
-    b += [box(560, 10, 180, 40, "Hailo-8L AI HAT+", ["PCIe"]),
+    b += [box(560, 10, 180, 40, "Hailo-8 AI HAT+", ["PCIe"]),
           box(560, 62, 180, 40, "RGB Camera Module 3", ["CSI port 0"]),
           box(560, 114, 180, 40, "NoIR Camera Module 3", ["CSI port 1"]),
           box(560, 176, 180, 58, "2.4\" TFT ILI9341", ["240 x 320, VSPI", "back face"])]
@@ -284,7 +284,7 @@ def sec_pi():
     rows += [("USB-C", "Boost converter 5 V / 5 A", "power"),
              ("CSI/DSI port 0", "RGB Camera Module 3", "22-pin, 0.5 mm ribbon"),
              ("CSI/DSI port 1", "NoIR Camera Module 3", "22-pin, 0.5 mm ribbon"),
-             ("PCIe FFC", "Hailo-8L AI HAT+", "16-pin ribbon, HAT on the header")]
+             ("PCIe FFC", "Hailo-8 AI HAT+", "16-pin ribbon, HAT on the header")]
     return ("pi5", "Raspberry Pi 5 header", "Every pin the scanner uses on the Pi 5's 40-pin "
             "header (BCM GPIO numbers and physical pin numbers).", drawing,
             legend({"gnd", "uart"}), pin_table(rows, ("Pi 5 pin", "To", "Type")),
@@ -334,7 +334,7 @@ def sec_cameras():
     b = [box(280, 30, 200, 140, "Raspberry Pi 5", ["CSI/DSI 0     CSI/DSI 1", "", "PCIe FFC"]),
          box(20, 20, 190, 56, "RGB Camera Module 3", ["IMX708, colour"]),
          box(20, 120, 190, 56, "NoIR Camera Module 3", ["IMX708 + NIR filter"]),
-         box(560, 50, 180, 70, "Hailo-8L AI HAT+", ["13 TOPS", "sits on the header"])]
+         box(560, 50, 180, 70, "Hailo-8 AI HAT+", ["26 TOPS", "sits on the header"])]
     b += [wire([(210, 48), (245, 48), (245, 80), (280, 80)], "csi", "22-to-15 pin ribbon", (60, 96)),
           wire([(210, 148), (245, 148), (245, 110), (280, 110)], "csi"),
           wire([(480, 140), (520, 140), (520, 85), (560, 85)], "csi", "16-pin PCIe ribbon", (496, 160)),
@@ -343,9 +343,9 @@ def sec_cameras():
     drawing = svg(760, 225, "".join(b), "Cameras and AI accelerator wiring")
     rows = [("RGB Camera Module 3", "Pi 5 CSI/DSI port 0 (CAM0)", "Pi 5 22-pin to camera 15-pin ribbon"),
             ("NoIR Camera Module 3", "Pi 5 CSI/DSI port 1 (CAM1)", "same cable; optical filter on the lens"),
-            ("Hailo-8L AI HAT+", "Pi 5 PCIe FFC + 40-pin header", "standoffs; header pins pass through"),
+            ("Hailo-8 AI HAT+", "Pi 5 PCIe FFC + 40-pin header", "standoffs; header pins pass through"),
             ("Active cooler", "Pi 5 fan connector", "keeps the Pi 5 below throttling")]
-    return ("cameras", "Cameras and AI accelerator", "The two camera modules and the Hailo-8L on "
+    return ("cameras", "Cameras and AI accelerator", "The two camera modules and the Hailo-8 on "
             "the Pi 5's ribbon connectors.", drawing, legend({"csi"}),
             pin_table(rows, ("Part", "Connects to", "Cable / notes")),
             ["Ribbon contacts face the board on the Pi 5 connectors; lock the latches.",

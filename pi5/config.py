@@ -37,7 +37,7 @@ NORM_MEAN = [0.485, 0.456, 0.406]
 NORM_STD = [0.229, 0.224, 0.225]
 
 # Model artifacts. Each classifier loads the first file that exists, in this
-# order: the compiled Hailo-8L .hef (runs on the accelerator), the .onnx
+# order: the compiled Hailo-8 .hef (runs on the accelerator), the .onnx
 # (CPU fallback), then the PyTorch .pt from training. RGB_MODEL_PATH /
 # NIR_MODEL_PATH force one file. None found -> random mock, flagged as such.
 MODEL_DIR = os.getenv("MODEL_DIR", "pi5/models")

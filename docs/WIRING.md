@@ -26,7 +26,7 @@ Pin-by-pin wiring for the Raspberry Pi 5 + ESP32 handheld rice disease scanner.
 | Pi 5 Pin / Bus | To | Signal |
 |----------------|----|--------|
 | USB-C | Buck-Boost 5V/5A | Power in |
-| PCIe (M.2 x1) | Hailo-8L AI HAT | AI accelerator |
+| PCIe (M.2 x1) | Hailo-8 AI HAT | AI accelerator |
 | CSI0 | RGB Camera Module 3 | Visible imaging |
 | CSI1 | NoIR Camera Module 3 | NIR imaging |
 | GPIO14 (TXD) | ESP32 GPIO16 (RX2) | UART TX |
@@ -182,7 +182,7 @@ BIOSENSOR PATH
 
 VISION / FUSION PATH
   RGB Cam (CSI0) ─┐
-                  ├─> Pi 5 ──> Hailo-8L ──> Late Fusion ──> TFT
+                  ├─> Pi 5 ──> Hailo-8 ──> Late Fusion ──> TFT
   NoIR Cam (CSI1)─┘                            │
                                                v
                                           PostgreSQL (ricescanner)

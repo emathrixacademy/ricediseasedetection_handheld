@@ -3,7 +3,7 @@
 Training numbers are read from samples/samples.json and samples/nir_report.json,
 written by training/sample_tests.py and training/train_nir_ndvi.py, so the page
 follows the model whenever it is retrained. DEPLOYMENT below is the one part
-kept by hand: update it when the model is compiled for the Hailo-8L or
+kept by hand: update it when the model is compiled for the Hailo-8 or
 retrained on the scanner's own photos.
 """
 
@@ -21,12 +21,12 @@ DEPLOYMENT = {
         ("Export to ONNX", "done",
          "rgb_model.onnx (ONNX opset 18), with a file recording the class order. If the Hailo "
          "compiler does not accept opset 18, the model is exported again at a lower opset."),
-        ("Compile to HEF for the Hailo-8L", "pending",
+        ("Compile to HEF for the Hailo-8", "pending",
          "Hailo Dataflow Compiler: parse ONNX, INT8 quantisation calibrated on sample images, "
-         "compile for Hailo-8L. Needs a Hailo Developer Zone account to download the compiler."),
+         "compile for Hailo-8. Needs a Hailo Developer Zone account to download the compiler."),
         ("Run on the scanner", "running on CPU",
          "Until the HEF exists, the Raspberry Pi 5 runs the ONNX model with ONNX Runtime on its "
-         "processor. The scanner uses the HEF on the Hailo-8L automatically once it is installed."),
+         "processor. The scanner uses the HEF on the Hailo-8 automatically once it is installed."),
     ],
     "scanner_photos": "Not started: needs labelled scans from the finished scanner (capture session).",
 }
@@ -78,8 +78,8 @@ TERMS = [
     ("Transfer learning", "starting from a model already trained on general images (ImageNet) "
      "and retraining it for rice"),
     ("ONNX", "a standard model file format; the Raspberry Pi runs it with ONNX Runtime"),
-    ("HEF", "the model compiled for the Hailo-8L AI accelerator"),
-    ("INT8 quantisation", "storing the model's numbers as 8-bit integers so the Hailo-8L can run "
+    ("HEF", "the model compiled for the Hailo-8 AI accelerator"),
+    ("INT8 quantisation", "storing the model's numbers as 8-bit integers so the Hailo-8 can run "
      "it; accuracy must be re-checked afterwards"),
 ]
 
@@ -159,7 +159,7 @@ captures</td></tr>
 <tr><td>NIR model (NoIR camera)</td><td><b>Not trained</b>. {_e(nir_line)} NIR is left out of the
 diagnosis.</td></tr>
 <tr><td>Biosensor</td><td><b>Not calibrated</b>; recorded but left out of the diagnosis</td></tr>
-<tr><td>Hailo-8L</td><td><b>HEF not compiled yet</b>; runs on the Pi 5 processor (ONNX)</td></tr>
+<tr><td>Hailo-8</td><td><b>HEF not compiled yet</b>; runs on the Pi 5 processor (ONNX)</td></tr>
 <tr><td>Own farm field photos</td><td><b>{fd["photos"]} photos collected</b> by
 {_e(fd["collected_by"])}; {"labelled" if fd["labelled"] else "being labelled by condition"}</td></tr>
 <tr><td>Training on scanner photos</td><td><b>{_e(DEPLOYMENT["scanner_photos"])}</b></td></tr>
@@ -194,12 +194,12 @@ per-dataset split are on the <a href="/samples">Sample tests</a> page.</p>
 <h2>6. Data augmentation</h2>
 <p>{_e(tr.get("augmentation", ""))}</p>
 
-<h2>7. Conversion for Hailo-8L deployment</h2>
+<h2>7. Conversion for Hailo-8 deployment</h2>
 <div class="wrap"><table><tr><th>Step</th><th>Status</th><th>Details</th></tr>{status_rows}</table></div>
 
 <h2>8. Reported accuracy: before or after deployment?</h2>
 <p><b>Before deployment.</b> All figures below come from testing the PyTorch model on a computer,
-on photos it never saw during training. Accuracy after deployment (Hailo-8L, INT8) has not been
+on photos it never saw during training. Accuracy after deployment (Hailo-8, INT8) has not been
 measured yet and must be re-tested after the HEF is compiled.</p>
 <div class="metrics"><div class="metric"><b>{100 * t["accuracy"]:.1f}%</b><span>held-out test
 ({t["photos"]} photos, same datasets as training)</span></div>

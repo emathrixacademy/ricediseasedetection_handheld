@@ -1,4 +1,4 @@
-"""RGB leaf-disease classifier (MobileNetV3-Small, Hailo-8L when compiled)."""
+"""RGB leaf-disease classifier (MobileNetV3-Small, Hailo-8 when compiled)."""
 
 import time
 

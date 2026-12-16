@@ -170,7 +170,7 @@ def _load_onnx(path):
 
 
 def _load_hef(path):
-    """Run the compiled network on the Hailo-8L. Hailo takes NHWC input."""
+    """Run the compiled network on the Hailo-8. Hailo takes NHWC input."""
     try:
         from .hailo_inference import HailoInference
     except ImportError:  # pragma: no cover - run as a script

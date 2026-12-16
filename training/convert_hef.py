@@ -1,4 +1,4 @@
-"""Convert an ONNX model to a Hailo-8L HEF using the Hailo toolchain.
+"""Convert an ONNX model to a Hailo-8 HEF using the Hailo toolchain.
 
 This shells out to the Hailo Dataflow Compiler / Model Zoo CLI. Because the
 Hailo SDK is often absent on dev machines, the script supports a ``--dry-run``
@@ -25,7 +25,11 @@ import shutil
 import subprocess
 import sys
 
-HAILO_ARCH = "hailo8l"  # target device
+# The handheld carries a Hailo-8 (26 TOPS; `hailortcli fw-control identify`
+# reports "Board Name: Hailo-8"), not the Hailo-8L the early docs assumed. A
+# hailo8l HEF does run on a Hailo-8, but only at Hailo-8L speed. Override
+# with HAILO_ARCH=hailo8l for an 8L board.
+HAILO_ARCH = os.getenv("HAILO_ARCH", "hailo8")  # target device
 
 
 def _run(cmd, dry_run):
@@ -177,7 +181,7 @@ def convert(onnx_path, output_path, calib_dir=None, dry_run=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="ONNX -> Hailo-8L HEF.")
+    parser = argparse.ArgumentParser(description="ONNX -> Hailo-8 HEF.")
     # Not required=True: --preflight is a standalone environment check.
     parser.add_argument("--onnx", help="input .onnx model")
     parser.add_argument("--output", help="output .hef path")

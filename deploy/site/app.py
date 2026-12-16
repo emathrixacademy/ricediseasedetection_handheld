@@ -102,11 +102,11 @@ def home() -> str:
         ("Heat stress", "Whitened, scorched tips"),
     ])
     specs = "".join(_card("", t, d) for t, d in [
-        ("Main computer", "Raspberry Pi 5 with a Hailo-8L AI accelerator"),
+        ("Main computer", "Raspberry Pi 5 with a Hailo-8 AI accelerator"),
         ("Cameras", "Colour (RGB) and near-infrared (NoIR + filter) side by side"),
         ("Biosensor", "Microneedle with three electrodes, κ-carrageenan hydrogel, H₂O₂ and nitrate"),
         ("Controller", "ESP32: potentiostat sweep, buttons, battery"),
-        ("Display", "2.4&Prime; colour TFT, 240 &times; 320, three buttons"),
+        ("Display", "2.4&Prime; colour TFT, 320 &times; 240, three buttons"),
         ("Power", "3.7 V lithium battery, 5 V / 5 A converter, solar panel on top"),
     ])
     wiring_cards = "".join(_card(f"/wiring#{a}", t, "") for a, t, *_ in wiring.sections())
@@ -120,7 +120,7 @@ src="/{VIDEO_NAME}"></video>
 <h2>Model details</h2>
 <a class="big" href="/model">Open the model details</a>
 <div class="box">How the scanner's AI was built: architecture, framework, training, validation
-and testing split, epochs and optimizer, loss, data augmentation, conversion for the Hailo-8L,
+and testing split, epochs and optimizer, loss, data augmentation, conversion for the Hailo-8,
 and whether each accuracy figure is from before or after deployment.</div>
 
 <h2>Sample tests on real photos</h2>
@@ -202,9 +202,9 @@ orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--m
 <text class="lb" x="85" y="240" text-anchor="middle">ESP32 DPV sweep</text>
 <text class="lb" x="85" y="255" text-anchor="middle">H&#8322;O&#8322; &middot; nitrate</text>
 <rect class="bx" x="230" y="20" width="160" height="50" rx="10"/><text x="310" y="42" text-anchor="middle">RGB model</text>
-<text class="lb" x="310" y="58" text-anchor="middle">Hailo-8L</text>
+<text class="lb" x="310" y="58" text-anchor="middle">Hailo-8</text>
 <rect class="bx" x="230" y="110" width="160" height="50" rx="10"/><text x="310" y="132" text-anchor="middle">NIR model</text>
-<text class="lb" x="310" y="148" text-anchor="middle">Hailo-8L</text>
+<text class="lb" x="310" y="148" text-anchor="middle">Hailo-8</text>
 <rect class="bx" x="230" y="200" width="160" height="70" rx="10"/><text x="310" y="224" text-anchor="middle">Curve features</text>
 <text class="lb" x="310" y="240" text-anchor="middle">7 per analyte, then</text>
 <text class="lb" x="310" y="255" text-anchor="middle">calibrated classifier</text>
@@ -236,7 +236,7 @@ by side in one fixed mount and take their pictures in the same scan.</li>
 <li><b>Biosensor reading.</b> The needle delivers the &kappa;-carrageenan hydrogel into the leaf
 tissue; the ESP32 sweeps the electrodes, about 20 seconds per substance.</li>
 <li><b>AI on the scanner.</b> The Raspberry Pi 5 runs the colour and near-infrared models on its
-Hailo-8L accelerator.</li>
+Hailo-8 accelerator.</li>
 <li><b>One diagnosis.</b> The three results are combined into one diagnosis and a confidence
 value, shown on the 2.4&Prime; screen.</li>
 <li><b>Everything is kept.</b> The two images, the full biosensor curves, every model's answer and
@@ -276,7 +276,7 @@ scanner's own cameras. During training the photos are randomly flipped, brighten
 shifted, so the models do not depend on one lighting or framing.</p>
 <p>Photos are divided into training (70%), validation (15%) and test (15%) by session, so pictures
 of the same leaf on the same day never appear in both training and testing. The trained models
-are compiled for the Hailo-8L, so they run on the scanner without internet.</p>
+are compiled for the Hailo-8, so they run on the scanner without internet.</p>
 
 <h2>Combining the results</h2>
 <p>Each model gives a probability for each of the six classes. The scanner adds them with

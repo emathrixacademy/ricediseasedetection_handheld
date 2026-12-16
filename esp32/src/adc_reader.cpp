@@ -8,6 +8,21 @@ bool ADCReader::begin() {
     _ads.setGain(GAIN_ONE); // 1x -> +/-4.096V
     _ads.setDataRate(RATE_ADS1115_250SPS);
     _ready = _ads.begin(ADS1115_ADDR);
+    // The address is set by where the ADDR pin is wired (GND 0x48, VDD 0x49,
+    // SDA 0x4A, SCL 0x4B). A board built with ADDR elsewhere is still the
+    // same chip, so try the other three before calling it missing, and say
+    // which one answered so the wiring docs can be checked against it.
+    if (!_ready) {
+        for (uint8_t a = 0x48; a <= 0x4B && !_ready; a++) {
+            if (a == ADS1115_ADDR) continue;
+            if (_ads.begin(a)) {
+                _ready = true;
+                Serial.printf("[ADC] ADS1115 answered at 0x%02X, not 0x%02X: "
+                              "its ADDR pin is not wired as documented\n",
+                              a, ADS1115_ADDR);
+            }
+        }
+    }
     if (_ready) {
         updateVgnd();
     }

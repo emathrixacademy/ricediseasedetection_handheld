@@ -13,7 +13,7 @@ biosensor** for in-field rice disease detection.
 
 | Subsystem | Component |
 |-----------|-----------|
-| Compute | Raspberry Pi 5 (4 GB) + Hailo-8L AI HAT (13 TOPS, PCIe) |
+| Compute | Raspberry Pi 5 (4 GB) + Hailo-8 AI HAT+ (26 TOPS, PCIe) |
 | Cameras | RGB Camera Module 3 (CSI 0), NoIR / NIR Module 3 (CSI 1) |
 | Display | 2.4" TFT, ILI9341, 240 × 320 colour (SPI0) |
 | MCU | ESP32 DevKit (potentiostat, ADC, buttons, LED) |
@@ -112,7 +112,7 @@ python scripts/simulate.py         # hardware-in-the-loop simulation
 
 ```
 Plant Sap → Hydrogel → WE redox → MCP6004 TIA → ADS1115 → ESP32 DPV → UART ─┐
-RGB Camera → Pi 5 CSI0 → Hailo-8L → disease classification ─────────────────┤
+RGB Camera → Pi 5 CSI0 → Hailo-8 → disease classification ─────────────────┤
 NoIR Camera → Pi 5 CSI1 → NDVI + AI → stress classification ────────────────┤
                                                                             ↓
                                               Decision Fusion (RGB 0.5 / NIR 0.3 / Bio 0.2)

@@ -4,7 +4,7 @@
 
 A portable, solar-powered handheld device that diagnoses rice plant conditions
 by fusing three sensing modalities: RGB imaging, near-infrared (NIR) imaging,
-and an electrochemical biosensor. On-device AI runs on a Hailo-8L accelerator.
+and an electrochemical biosensor. On-device AI runs on a Hailo-8 accelerator.
 
 **Disease / condition classes (6):**
 `healthy`, `rice_blast`, `bacterial_leaf_blight`, `nitrogen_deficiency`,
@@ -15,7 +15,7 @@ and an electrochemical biosensor. On-device AI runs on a Hailo-8L accelerator.
 | Component | Role |
 |-----------|------|
 | Raspberry Pi 5 | Main compute: cameras, AI orchestration, TFT display, DB, Flask monitor |
-| Hailo-8L AI HAT | Neural inference accelerator (M.2 PCIe x1) |
+| Hailo-8 AI HAT | Neural inference accelerator (M.2 PCIe x1) |
 | ESP32 | Real-time C++: potentiostat control, ADC sampling, buttons, LED, UART |
 | RGB Camera Module 3 | Visible-light leaf imaging (CSI0) |
 | NoIR Camera Module 3 | NIR imaging for NDVI / stress (CSI1) |

@@ -219,6 +219,22 @@ void setup() {
     // I2C bus for DAC and ADC.
     Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQ_HZ);
 
+    // List everything on the I2C bus, so a missing chip can be told apart
+    // from a chip at an unexpected address or a dead bus (nothing at all).
+    {
+        String found;
+        for (uint8_t a = 0x08; a < 0x78; a++) {
+            Wire.beginTransmission(a);
+            if (Wire.endTransmission() == 0) {
+                char buf[6];
+                snprintf(buf, sizeof buf, " 0x%02X", a);
+                found += buf;
+            }
+        }
+        Serial.println("[I2C] devices:" + (found.length() ? found : String(" none")) +
+                       "  (expect ADS1115 0x49, MCP4725 0x60)");
+    }
+
     // Analog front-end. Latch the outcome -- a failure here must stay visible
     // for the lifetime of the session, not just scroll past on the console.
     adcReady = adc.begin();
