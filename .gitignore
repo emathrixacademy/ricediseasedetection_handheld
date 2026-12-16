@@ -73,3 +73,9 @@ esp32/src/wifi_credentials.h
 docs/*.mp4
 docs/capcut/
 docs/videos-for-audrey/
+
+# Hailo Dataflow Compiler logs (written to the current folder)
+acceleras.log
+hailo_sdk.client.log
+system_reqs_results.log
+.install_logs/

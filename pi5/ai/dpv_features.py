@@ -12,7 +12,12 @@ These are the seven features of the Development Methods (section 7.2):
     snr               peak height / baseline noise
 
 The baseline is a straight line fitted to the first and last 15 % of the
-curve, where no faradaic peak is expected. A reduction sweep (nitrate) has
+curve, where no faradaic peak is expected. The peak is measured on the
+curve smoothed with a Savitzky-Golay filter (local quadratic fit, 7 points
+by default): a peak read off the raw curve is biased upward by noise (the
+maximum of noisy points), and its width and area jitter. The noise (and so
+the SNR) is measured on the RAW residual, so smoothing never makes a reading
+look cleaner than it was. A reduction sweep (nitrate) has
 negative peaks: pass ``polarity=-1`` and the curve is flipped before the
 analysis, so every height is reported positive.
 """
@@ -31,6 +36,30 @@ FEATURE_NAMES = (
 
 _EDGE = 0.15       # fraction of the curve at each end used for the baseline
 _MIN_POINTS = 12
+SMOOTH_WINDOW = 7  # Savitzky-Golay window (odd, points); 0 or 1 = no smoothing
+SMOOTH_ORDER = 2
+
+
+def savgol(y, window=None, order=SMOOTH_ORDER):
+    """Savitzky-Golay smoothing (numpy only): least-squares polynomial per window.
+
+    The window shrinks for short curves (at most a fifth of the points) so a
+    narrow peak is not flattened. Ends use the nearest full window's fit.
+    """
+    y = np.asarray(y, dtype=np.float64)
+    n = len(y)
+    w = min(SMOOTH_WINDOW if window is None else window, (n // 5) | 1)
+    if w < order + 2 or w < 3:
+        return y.copy()
+    h = w // 2
+    x = np.arange(-h, h + 1, dtype=np.float64)
+    A = np.vander(x, order + 1, increasing=True)
+    coef = np.linalg.pinv(A)                 # rows: polynomial coefficients
+    out = np.convolve(y, coef[0][::-1], mode="same")
+    for k in range(h):                       # edges: evaluate the end windows' fits
+        out[k] = np.polyval(np.polyfit(x, y[:w], order), k - h)
+        out[n - 1 - k] = np.polyval(np.polyfit(x, y[n - w:], order), h - k)
+    return out
 
 
 def _curve_arrays(curve):
@@ -53,8 +82,9 @@ def extract_features(curve, polarity=1):
     edge = np.r_[0:k, n - k:n]
     slope, intercept = np.polyfit(v[edge], i[edge], 1)
     base = slope * v + intercept
-    resid = i - base
-    noise = float(np.std(resid[edge])) or 1e-9
+    raw_resid = i - base
+    noise = float(np.std(raw_resid[edge])) or 1e-9     # raw: honest noise and SNR
+    resid = savgol(raw_resid)
 
     # Main peak.
     p = int(np.argmax(resid))

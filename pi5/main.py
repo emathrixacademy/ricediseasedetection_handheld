@@ -270,7 +270,17 @@ class RiceScanner:
         def usable(clf, img):
             return clf is not None and img is not None and not getattr(clf, "mock", False)
 
-        rgb_res = self.rgb_clf.predict(rgb_img) if usable(self.rgb_clf, rgb_img) else None
+        rgb_res = None
+        if usable(self.rgb_clf, rgb_img):
+            # Extra frames of the same leaf, averaged with the saved one.
+            frames = [rgb_img]
+            for _ in range(max(0, config.RGB_TTA_FRAMES - 1)):
+                try:
+                    frames.append(self.rgb_cam.capture())
+                except Exception as exc:  # noqa: BLE001 - fewer frames, same scan
+                    print(f"[main] extra frame failed: {exc}")
+                    break
+            rgb_res = self.rgb_clf.predict_many(frames, flip=config.RGB_TTA_FLIP)
         nir_res = self.nir_clf.predict(nir_img) if usable(self.nir_clf, nir_img) else None
         # NDVI is measured from the NoIR frame itself; it needs no trained model.
         ndvi = None

@@ -62,3 +62,42 @@ def test_augmented_copies_of_test_photos_are_refused(tmp_path):
     items, refused = train_farm.augmented_items(str(tmp_path), ["IMG_0002.jpg"])
     assert refused == 1
     assert sorted(os.path.basename(i[0]) for i in items) == ["IMG_0001_flip.jpg", "IMG_0003.jpg"]
+
+
+def test_dpv_smoothing_reduces_peak_bias():
+    from pi5.ai import dpv_features as d
+
+    vs = np.arange(-0.2, 0.6001, 0.004)
+    raw_err, sm_err = [], []
+    for seed in range(60):
+        cur = 0.4 * vs + 2.5 * np.exp(-((vs - 0.25) / 0.05) ** 2) \
+            + np.random.default_rng(seed).normal(0, 0.15, vs.size)
+        curve = [{"v": a, "i": b} for a, b in zip(vs, cur)]
+        d.SMOOTH_WINDOW = 1
+        raw_err.append(d.extract_features(curve)["peak_height_ua"] - 2.5)
+        d.SMOOTH_WINDOW = 7
+        sm_err.append(d.extract_features(curve)["peak_height_ua"] - 2.5)
+    assert abs(np.mean(sm_err)) < abs(np.mean(raw_err)) / 2
+    assert np.std(sm_err) < np.std(raw_err)
+
+
+def test_predict_many_averages_frames_and_mirrors():
+    from pi5.ai.rgb_classifier import RGBClassifier
+
+    clf = RGBClassifier.__new__(RGBClassifier)
+    clf.classes = ["a", "b"]
+    clf.backend, clf.mock = "onnx", False
+    clf.features = lf.FeatureModel(None)
+
+    def model(x):
+        # Left half bright -> class a; the mirror image says b.
+        return np.array([[1.0, 0.0]]) if x[0, 0, :, :112].mean() > x[0, 0, :, 112:].mean() \
+            else np.array([[0.0, 1.0]])
+    model.class_names = ["a", "b"]
+    clf.model = model
+    img = np.zeros((224, 224, 3), np.uint8)
+    img[:, :112] = 255
+    one = clf.predict(img)
+    both = clf.predict_many([img, img], flip=True)
+    assert one["prediction"] == "a" and one["looks"] == 1
+    assert both["looks"] == 4 and abs(both["probs"]["a"] - 0.5) < 1e-6

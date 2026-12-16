@@ -43,6 +43,19 @@ def single_file_onnx(path, workdir):
     import onnx
 
     model = onnx.load(path)                      # loads .onnx.data from the same folder
+    # torch's dynamo exporter leaves out Conv "kernel_shape" (optional in ONNX: it
+    # follows from the weights). The Hailo parser needs it, so write it in.
+    weights = {t.name: t.dims for t in model.graph.initializer}
+    for node in model.graph.node:
+        if node.op_type == "Conv" and not any(a.name == "kernel_shape" for a in node.attribute):
+            dims = weights.get(node.input[1])
+            if dims is not None:
+                node.attribute.append(onnx.helper.make_attribute("kernel_shape", list(dims[2:])))
+    # Fix the batch dimension to 1 (the Pi classifies one photo at a time).
+    for v in list(model.graph.input) + list(model.graph.output):
+        d0 = v.type.tensor_type.shape.dim[0]
+        d0.ClearField("dim_param")
+        d0.dim_value = 1
     out = os.path.join(workdir, "model.onnx")
     onnx.save_model(model, out, save_as_external_data=False)
     return out

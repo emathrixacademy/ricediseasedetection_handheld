@@ -48,6 +48,10 @@ NIR_MODEL_CANDIDATES = [os.path.join(MODEL_DIR, f) for f in
 RGB_MODEL_PATH = os.getenv("RGB_MODEL_PATH")
 NIR_MODEL_PATH = os.getenv("NIR_MODEL_PATH")
 HAILO_HEF_PATH = os.path.join(MODEL_DIR, "rgb_model.hef")  # hailo_inference demo
+# Test-time averaging of the RGB model (pi5/ai/rgb_classifier.predict_many):
+# frames of the same leaf per scan, each also seen mirrored.
+RGB_TTA_FRAMES = int(os.getenv("RGB_TTA_FRAMES", "3"))
+RGB_TTA_FLIP = os.getenv("RGB_TTA_FLIP", "1") == "1"
 # Colour-measurement model blended with the RGB model (pi5/ai/leaf_features.py);
 # written by training/train_farm.py only when it helps. Absent -> CNN alone.
 FEATURE_MODEL_PATH = os.getenv("FEATURE_MODEL_PATH", os.path.join(MODEL_DIR, "feature_model.json"))
