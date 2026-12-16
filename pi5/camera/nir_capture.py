@@ -48,6 +48,11 @@ class NIRCapture:
                 self._cam.configure(cfg)
                 self._cam.start()
                 autofocus(self._cam)
+                gains = str(config.NIR_COLOUR_GAINS).strip().lower()
+                if gains != "auto":
+                    r, b = (float(x) for x in gains.split(","))
+                    self._cam.set_controls({"AwbEnable": False,
+                                            "ColourGains": (r, b)})
             except Exception as exc:
                 print(f"[NIRCapture] hardware init failed, using mock: {exc}")
                 self.mock = True

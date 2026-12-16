@@ -8,7 +8,7 @@ One scan:
 Buttons (on the ESP32, forwarded as DATA:BUTTON:<n>):
     1 SCAN  run a scan
     2 MODE  cycle what the biosensor measures: H2O2, nitrate, or both
-    3 MENU  cycles preview -> status -> result -> "What to do" -> shut down
+    3 MENU  cycles preview -> NoIR preview -> status -> result -> "What to do" -> shut down
             (result and "What to do" only once there is a scan)
 
 Shutting down: MENU until "SHUT DOWN?", then SCAN to confirm (MODE or MENU
@@ -96,7 +96,7 @@ class RiceScanner:
         self.fusion = DecisionFusion() if DecisionFusion else None
         self.advisory = Advisory() if Advisory else None
         self.last_result = None
-        self.screen = "status"      # preview | status | result | advice | shutdown
+        self.screen = "status"      # preview | noir | status | result | advice | shutdown
         self._preview_fail_until = 0.0
 
         # Comms + display
@@ -445,15 +445,23 @@ class RiceScanner:
                     and not getattr(self.lcd, "mock", True)
                     and getattr(self.lcd, "target", "") == "esp32")
 
-    def preview_frame(self):
-        """Push one RGB frame to the TFT. Backs off for 2 s after a failure."""
+    def noir_preview_available(self):
+        """The NoIR camera live on the TFT, for showing what it sees."""
+        return bool(self.preview_available() and self.nir_cam
+                    and not getattr(self.nir_cam, "mock", True))
+
+    def preview_frame(self, noir=False):
+        """Push one camera frame to the TFT. Backs off for 2 s after a failure."""
         now = time.monotonic()
         if now < self._preview_fail_until:
             return False
         try:
-            frame = self.rgb_cam.capture()
             mode = " + ".join(config.ANALYTES[a]["label"] for a in self.analytes)
-            ok = self.lcd.show_image(frame, f"LIVE  SCAN={mode}")
+            if noir:
+                frame, caption = self.nir_cam.capture(), "NoIR  (NEAR-INFRARED)"
+            else:
+                frame, caption = self.rgb_cam.capture(), f"LIVE  SCAN={mode}"
+            ok = self.lcd.show_image(frame, caption)
         except Exception as exc:
             print(f"[main] preview frame failed: {type(exc).__name__}: {exc}")
             ok = False
@@ -469,7 +477,7 @@ class RiceScanner:
         when a shutdown command is configured.
         """
         r = self.last_result
-        order = (["preview"] if self.preview_available() else []) + ["status"]
+        order = (["preview"] if self.preview_available() else []) +                 (["noir"] if self.noir_preview_available() else []) + ["status"]
         if r:
             order += ["result", "advice"]
         if config.SHUTDOWN_COMMAND:
@@ -561,15 +569,15 @@ class RiceScanner:
             self.show_menu()
         try:
             while True:
-                previewing = self.screen == "preview"
+                previewing = self.screen in ("preview", "noir")
                 # While previewing, look for buttons briefly between frames
                 # instead of blocking for the whole poll interval.
                 event = self.uart.read_event(timeout=0.01 if previewing else poll_interval)
                 if event.get("type") == "button":
                     print(f"[main] button {event.get('button')} pressed")
                     self.handle_button(event.get("button"))
-                elif self.screen == "preview":
-                    self.preview_frame()
+                elif previewing:
+                    self.preview_frame(noir=self.screen == "noir")
                 self.poll_battery()
         except KeyboardInterrupt:
             print("\n[main] shutting down")

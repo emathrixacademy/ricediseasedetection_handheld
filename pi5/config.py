@@ -184,6 +184,12 @@ NIR_CAMERA_NUM = _cam_env("NIR_CAMERA_NUM")   # None = auto (the NoIR one)
 NDVI_NIR_CHANNEL = int(os.getenv("NDVI_NIR_CHANNEL", "0"))
 NDVI_VIS_CHANNEL = int(os.getenv("NDVI_VIS_CHANNEL", "2"))
 
+# Fixed white balance for the NoIR camera (red gain, blue gain). Auto white
+# balance pulled its frames to grey and changed the channel ratio from shot to
+# shot, which NDVI depends on. 1.6 / 1.6 gives the classic NoIR purple-pink
+# look on the handheld's blue-filtered module. "auto" restores AWB.
+NIR_COLOUR_GAINS = os.getenv("NIR_COLOUR_GAINS", "1.6,1.6")
+
 INFERENCE_RESOLUTION = (224, 224)    # size fed to the models
 CAPTURE_RESOLUTION = (640, 480)      # native capture size
 
