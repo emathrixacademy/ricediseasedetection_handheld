@@ -67,6 +67,8 @@ def test_menu_cycles_result_advice_status(tmp_path, monkeypatch):
     # The live preview joins the cycle only with a real camera; keep this
     # test the same on a laptop and on the Pi.
     monkeypatch.setattr(config, "PREVIEW_ENABLED", False)
+    # The shut-down screen has its own tests (test_shutdown_menu.py).
+    monkeypatch.setattr(config, "SHUTDOWN_COMMAND", "")
     random.seed(1)
     scanner = main_mod.RiceScanner(use_db=False)
     shown = []

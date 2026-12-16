@@ -8,8 +8,11 @@ One scan:
 Buttons (on the ESP32, forwarded as DATA:BUTTON:<n>):
     1 SCAN  run a scan
     2 MODE  cycle what the biosensor measures: H2O2, nitrate, or both
-    3 MENU  after a result: result -> "What to do" (predefined recommendations)
-            -> status screen (battery, mode, subsystems) -> result
+    3 MENU  cycles preview -> status -> result -> "What to do" -> shut down
+            (result and "What to do" only once there is a scan)
+
+Shutting down: MENU until "SHUT DOWN?", then SCAN to confirm (MODE or MENU
+cancels). The Pi powers off cleanly; switch off once its green LED stops.
 
 Every subsystem is imported defensively: if a package or its hardware is
 missing the scanner keeps running in a degraded (mock) mode, and says so on
@@ -92,7 +95,7 @@ class RiceScanner:
         self.fusion = DecisionFusion() if DecisionFusion else None
         self.advisory = Advisory() if Advisory else None
         self.last_result = None
-        self.screen = "status"      # preview | status | result | advice
+        self.screen = "status"      # preview | status | result | advice | shutdown
         self._preview_fail_until = 0.0
 
         # Comms + display
@@ -458,19 +461,27 @@ class RiceScanner:
         return ok
 
     def menu_next(self):
-        """MENU: preview -> status -> result -> What to do -> preview.
+        """MENU: preview -> status -> result -> What to do -> shut down -> preview.
 
-        Result and advice are only in the cycle once there is a scan, and the
-        preview only when there is a real camera to show.
+        Result and advice are only in the cycle once there is a scan, the
+        preview only when there is a real camera to show, and shut down only
+        when a shutdown command is configured.
         """
         r = self.last_result
         order = (["preview"] if self.preview_available() else []) + ["status"]
         if r:
             order += ["result", "advice"]
+        if config.SHUTDOWN_COMMAND:
+            order += ["shutdown"]
         i = order.index(self.screen) if self.screen in order else -1
         self.screen = order[(i + 1) % len(order)]
 
-        if self.screen == "advice":
+        if self.screen == "shutdown":
+            if self.lcd:
+                self.lcd.show_warning(
+                    "SHUT DOWN?",
+                    "SCAN = shut down the scanner. MENU or MODE = cancel.")
+        elif self.screen == "advice":
             if self.lcd:
                 self.lcd.show_advice(r.get("advice"), mock=bool(r.get("mock")))
         elif self.screen == "result":
@@ -483,7 +494,42 @@ class RiceScanner:
             self.show_menu()
         # preview: run_forever() pushes the frames
 
+    def shutdown(self):
+        """Power the Pi off cleanly. Returns False if the command failed.
+
+        The ESP32 stays powered and keeps the last screen, so the message
+        below is what the operator reads while the Pi halts.
+        """
+        import shlex
+        import subprocess
+        print("[main] shutdown requested from the MENU")
+        if self.lcd:
+            self.lcd.show_warning(
+                "SHUTTING DOWN",
+                "Wait about 15 s until the Pi's green light stops, "
+                "then switch the scanner off.")
+        self.close()                       # cameras and UART released first
+        try:
+            subprocess.run(shlex.split(config.SHUTDOWN_COMMAND),
+                           check=True, timeout=20)
+            return True
+        except Exception as exc:  # noqa: BLE001
+            print(f"[main] shutdown failed: {exc}")
+            return False
+
     def handle_button(self, button):
+        if self.screen == "shutdown":
+            # SCAN confirms; anything else cancels. A scan never starts from
+            # this screen, so one stray press cannot power the Pi off.
+            if button == BTN_SCAN:
+                if self.shutdown():
+                    raise SystemExit(0)
+                # The command failed; the UART is closed, so restart the
+                # service rather than carry on half shut down.
+                raise SystemExit(1)
+            self.screen = "status"
+            self.show_menu()
+            return
         if button == BTN_SCAN:
             res = self.run_scan()
             fused = res.get("fused", {})

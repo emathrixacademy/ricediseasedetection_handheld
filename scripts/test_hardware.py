@@ -15,6 +15,11 @@ FAIL = "\033[91mFAIL\033[0m"
 SKIP = "\033[93mSKIP\033[0m"
 
 UART_PORT = "/dev/ttyAMA0"
+# Same speed as the scanner (pi5/config.py UART_BAUD, esp32 UART2_BAUD).
+try:
+    from pi5.config import UART_BAUD
+except Exception:  # noqa: BLE001
+    UART_BAUD = 921600
 
 
 def report(name, status, detail=""):
@@ -41,14 +46,14 @@ def check_cameras():
 
 
 def check_uart():
-    """UART bridge to ESP32 on /dev/ttyAMA0 @ 115200."""
+    """UART bridge to ESP32 on /dev/ttyAMA0 @ UART_BAUD."""
     try:
         import serial  # type: ignore
     except ImportError:
         report("UART", SKIP, "pyserial not installed")
         return
     try:
-        ser = serial.Serial(UART_PORT, 115200, timeout=1)
+        ser = serial.Serial(UART_PORT, UART_BAUD, timeout=1)
         ser.write(b"CMD:STATUS\n")
         line = ser.readline().decode(errors="replace").strip()
         ser.close()
@@ -83,7 +88,7 @@ def check_i2c_adc():
                "pyserial not installed")
         return
     try:
-        ser = serial.Serial(UART_PORT, 115200, timeout=2)
+        ser = serial.Serial(UART_PORT, UART_BAUD, timeout=2)
         ser.reset_input_buffer()
         ser.write(b"CMD:STATUS\n")
         line = ser.readline().decode(errors="replace").strip()
@@ -181,7 +186,7 @@ def check_led():
         report("LED (via UART)", SKIP, "pyserial not installed")
         return
     try:
-        ser = serial.Serial(UART_PORT, 115200, timeout=2)
+        ser = serial.Serial(UART_PORT, UART_BAUD, timeout=2)
         ser.reset_input_buffer()
         ser.write(b"CMD:LED:ON\n")
         reply = ser.readline().decode(errors="replace").strip()
@@ -217,7 +222,7 @@ def check_buttons(wait_s=6.0):
         report("Buttons (via UART)", SKIP, "needs someone to press a button")
         return
     try:
-        ser = serial.Serial(UART_PORT, 115200, timeout=0.5)
+        ser = serial.Serial(UART_PORT, UART_BAUD, timeout=0.5)
     except Exception as exc:  # noqa: BLE001
         report("Buttons (via UART)", SKIP, f"{UART_PORT} unavailable: {exc}")
         return

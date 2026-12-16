@@ -61,4 +61,9 @@ def api_stats():
 
 
 if __name__ == "__main__":
-    app.run(host=DASHBOARD_HOST, port=DASHBOARD_PORT, debug=True)
+    # Never debug=True by default: the dashboard listens on 0.0.0.0, and the
+    # Werkzeug debugger lets anyone on the same WiFi run code on the Pi (its
+    # PIN is printed to the journal). DASHBOARD_DEBUG=1 for bench work only.
+    import os
+    app.run(host=DASHBOARD_HOST, port=DASHBOARD_PORT,
+            debug=os.getenv("DASHBOARD_DEBUG", "0") == "1")

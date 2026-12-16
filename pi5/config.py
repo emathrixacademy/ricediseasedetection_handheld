@@ -153,6 +153,12 @@ PREVIEW_SIZE = (320, 224)
 PREVIEW_MAX_BYTES = 38000     # under the ESP32's IMG_MAX_BYTES (40000)
 PREVIEW_ENABLED = os.getenv("PREVIEW_ENABLED", "1") != "0"
 
+# Safe shutdown from the MENU cycle. Cutting power on a running Pi can corrupt
+# the SD card (it happened to the previous card), so the last MENU screen asks
+# for SCAN to power the Pi off properly. The service user needs passwordless
+# sudo for this; "" disables the option (e.g. on a dev machine).
+SHUTDOWN_COMMAND = os.getenv("SHUTDOWN_COMMAND", "sudo -n systemctl poweroff")
+
 # ---------------------------------------------------------------------------
 # Camera configuration
 # ---------------------------------------------------------------------------
