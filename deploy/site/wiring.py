@@ -349,7 +349,8 @@ def sec_cameras():
             "the Pi 5's ribbon connectors.", drawing, legend({"csi"}),
             pin_table(rows, ("Part", "Connects to", "Cable / notes")),
             ["Ribbon contacts face the board on the Pi 5 connectors; lock the latches.",
-             "pi5/config.py: RGB_CAMERA_NUM = 0, NIR_CAMERA_NUM = 1. The NDVI colour channels "
+             "Either camera can go in either port: the software picks the NoIR one by its "
+             "sensor name (imx708_noir), not by port number. The NDVI colour channels "
              "depend on the filter fitted (NDVI_NIR_CHANNEL / NDVI_VIS_CHANNEL)."])
 
 

@@ -163,8 +163,17 @@ SHUTDOWN_COMMAND = os.getenv("SHUTDOWN_COMMAND", "sudo -n systemctl poweroff")
 # Camera configuration
 # ---------------------------------------------------------------------------
 
-RGB_CAMERA_NUM = 0                   # RGB camera on CSI port 0
-NIR_CAMERA_NUM = 1                   # NIR / NoIR camera on CSI port 1
+# Which camera is which is decided from the sensor model ("imx708_noir" vs
+# "imx708"), because libcamera's numbering does not follow the CSI ports: on
+# the handheld the NoIR module is camera 0. See pi5/camera/select.py. Set
+# these in the environment only to force a number.
+def _cam_env(name):
+    v = os.getenv(name)
+    return int(v) if v not in (None, "") else None
+
+
+RGB_CAMERA_NUM = _cam_env("RGB_CAMERA_NUM")   # None = auto (the non-NoIR one)
+NIR_CAMERA_NUM = _cam_env("NIR_CAMERA_NUM")   # None = auto (the NoIR one)
 
 # NDVI from the filtered NoIR camera. With a red-blocking (blue/"infragram")
 # filter the sensor's red channel sees NIR and blue sees visible light: set

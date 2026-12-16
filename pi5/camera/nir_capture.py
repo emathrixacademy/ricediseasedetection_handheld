@@ -23,6 +23,7 @@ except Exception:
     _PIL_AVAILABLE = False
 
 from .. import config
+from .select import resolve
 
 
 class NIRCapture:
@@ -36,6 +37,10 @@ class NIRCapture:
         self._cam = None
         if not self.mock:
             try:
+                camera_num = resolve(camera_num, want_noir=True, fallback=1,
+                                     picamera2=Picamera2)
+                self.camera_num = camera_num
+                print(f"[NIRCapture] NoIR camera is camera {camera_num}")
                 self._cam = Picamera2(camera_num=camera_num)
                 cfg = self._cam.create_still_configuration(
                     main={"size": resolution, "format": "RGB888"}

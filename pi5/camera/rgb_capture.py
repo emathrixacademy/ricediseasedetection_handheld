@@ -24,6 +24,7 @@ except Exception:
     _PIL_AVAILABLE = False
 
 from .. import config
+from .select import resolve
 
 
 class RGBCapture:
@@ -37,6 +38,10 @@ class RGBCapture:
         self._cam = None
         if not self.mock:
             try:
+                camera_num = resolve(camera_num, want_noir=False, fallback=0,
+                                     picamera2=Picamera2)
+                self.camera_num = camera_num
+                print(f"[RGBCapture] colour camera is camera {camera_num}")
                 self._cam = Picamera2(camera_num=camera_num)
                 cfg = self._cam.create_still_configuration(
                     main={"size": resolution, "format": "RGB888"}
