@@ -93,6 +93,10 @@
 // Before this was set, a 240-wide screen left an 80 px strip of noise on
 // the right and drew the footer off the bottom edge (2026-12-11).
 #define TFT_NATIVE_LANDSCAPE  1
+// The handheld's panel takes its colours in R-G-B order, not the B-G-R the
+// library assumes; without this red and blue are swapped on every screen and
+// in the camera preview. Set to 0 if a replacement panel shows red as blue.
+#define TFT_PANEL_RGB         1
 
 // A healthy ILI9341 answers these. selfDiag 0xC0 is the controller's own
 // self-test passing; pixelFmt 0x05 is 16 bits per pixel. powerMode is checked

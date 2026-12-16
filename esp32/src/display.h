@@ -38,6 +38,15 @@ public:
         if ((r & 1) == 0) { _width = 320; _height = 240; }
         else              { _width = 240; _height = 320; }
 #endif
+#if TFT_PANEL_RGB
+        // The library always sets MADCTL's BGR bit. This glass is wired
+        // R-G-B, so with the bit set red and blue trade places: a rice blast
+        // result (red) came up blue and the amber warning bar came up cyan.
+        // Same MADCTL as the library, BGR bit cleared.
+        static const uint8_t m[4] = {0x40, 0x20, 0x80, 0xE0};   // MX, MV, MY, MX|MY|MV
+        uint8_t v = m[r & 3];
+        sendCommand(0x36, &v, 1);                               // ILI9341_MADCTL
+#endif
     }
 };
 

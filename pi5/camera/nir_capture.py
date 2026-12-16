@@ -23,7 +23,7 @@ except Exception:
     _PIL_AVAILABLE = False
 
 from .. import config
-from .select import resolve
+from .select import resolve, to_rgb
 
 
 class NIRCapture:
@@ -57,7 +57,10 @@ class NIRCapture:
         if self.mock or self._cam is None:
             w, h = self.resolution
             return np.random.randint(0, 256, (h, w, 3), dtype=np.uint8)
-        return self._cam.capture_array("main")
+        # Picamera2's "RGB888" is laid out B, G, R in memory. Everything
+        # downstream (the RGB model, NDVI channel numbers, saved PNGs,
+        # the preview) expects R, G, B, so the order is fixed here, once.
+        return to_rgb(self._cam.capture_array("main"))
 
     def save(self, path, frame=None):
         """Save ``frame`` (or a fresh capture) to ``path``. Returns the array.

@@ -252,11 +252,11 @@ class LCDDriver:
         self._show(img, "clear")
 
     @staticmethod
-    def encode_preview(frame, size=None, max_bytes=None, bgr=True):
+    def encode_preview(frame, size=None, max_bytes=None, bgr=False):
         """A camera frame as a baseline JPEG the ESP32 can decode.
 
-        ``frame`` is an HxWx3 uint8 array. Picamera2's "RGB888" format is
-        laid out B, G, R in memory, hence ``bgr``. The frame is scaled to
+        ``frame`` is an HxWx3 uint8 R, G, B array (the capture classes
+        already reorder Picamera2's B, G, R); ``bgr=True`` for a raw one. The frame is scaled to
         cover ``size`` and centre-cropped, so nothing is squashed. Quality is
         stepped down until the JPEG fits ``max_bytes``. Returns bytes, or
         None if it never fits.
@@ -279,7 +279,7 @@ class LCDDriver:
                 return buf.getvalue()
         return None
 
-    def show_image(self, frame, caption="", bgr=True):
+    def show_image(self, frame, caption="", bgr=False):
         """Show a camera frame. esp32 target only; returns True when drawn."""
         if self.target != "esp32" or self.uart is None or self.mock:
             return False

@@ -13,6 +13,12 @@ environment still override it for an odd build.
 """
 
 
+def to_rgb(frame):
+    """Picamera2 "RGB888" (B, G, R in memory) -> an R, G, B array."""
+    import numpy as np
+    return np.ascontiguousarray(frame[..., 2::-1])
+
+
 def _models(infos):
     return [str(i.get("Model", "")).lower() for i in infos]
 

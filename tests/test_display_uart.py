@@ -81,14 +81,14 @@ def test_encode_preview_is_a_baseline_jpeg_of_the_preview_size():
     from PIL import Image
 
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
-    frame[..., 0] = 200                      # Picamera2 RGB888 is B, G, R
+    frame[..., 2] = 200                      # R, G, B: blue
     jpeg = LCDDriver.encode_preview(frame)
     assert len(jpeg) <= lcd_driver.config.PREVIEW_MAX_BYTES
     img = Image.open(io.BytesIO(jpeg))
     assert img.size == tuple(lcd_driver.config.PREVIEW_SIZE)
     assert not img.info.get("progressive")   # the ESP32 decoder needs baseline
     r, g, b = img.getpixel((10, 10))
-    assert b > 150 and r < 50                # channel 0 came out as blue
+    assert b > 150 and r < 50                # blue stays blue
 
 
 def test_noisy_frame_still_fits_the_esp32_buffer():

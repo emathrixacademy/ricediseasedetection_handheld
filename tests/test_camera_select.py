@@ -30,3 +30,13 @@ def test_explicit_number_wins():
             return HANDHELD
     assert resolve(0, want_noir=False, fallback=0, picamera2=P) == 0
     assert resolve(None, want_noir=False, fallback=0, picamera2=P) == 1
+
+
+def test_to_rgb_reverses_picamera2_bgr():
+    import numpy as np
+    from pi5.camera.select import to_rgb
+    raw = np.zeros((2, 2, 3), dtype=np.uint8)
+    raw[..., 0] = 10      # B in Picamera2's RGB888
+    raw[..., 2] = 200     # R
+    rgb = to_rgb(raw)
+    assert rgb[0, 0].tolist() == [200, 0, 10] and rgb.flags["C_CONTIGUOUS"]
