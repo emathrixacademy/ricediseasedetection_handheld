@@ -14,6 +14,7 @@ import argparse
 import io
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -25,6 +26,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_DIR = os.path.join(ROOT, "training", "dataset", "raw", "from real farm",
                            "PALAY IMAGE PARTICIPANT 1")
 SITE = "https://ricediseasedetectionhandheld-production.up.railway.app"
+
+
+def site_name(filename):
+    """The name a photo gets on the site: letters, digits, _ . - only.
+
+    Phone copies like "IMG_1234(1).jpg" become "IMG_1234_1_.jpg". The mapping
+    is fixed, so labels.csv can always be matched back to the original file.
+    """
+    stem = os.path.splitext(filename)[0]
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", stem)[:110] + ".jpg"
 
 
 def shrink(path, long_side=1600):
@@ -68,10 +79,13 @@ def main():
     site = a.site.rstrip("/")
     files = sorted(f for f in os.listdir(a.dir) if f.lower().endswith((".jpg", ".jpeg", ".png")))
     have = already_there(site, password)
-    todo = [f for f in files if os.path.splitext(f)[0] + ".jpg" not in have]
+    names = [site_name(f) for f in files]
+    if len(set(names)) != len(names):
+        sys.exit("two photos would get the same name on the site; rename one first")
+    todo = [f for f in files if site_name(f) not in have]
     print(f"{len(files)} photos, {len(have)} already on the site, {len(todo)} to send")
     for n, f in enumerate(todo, 1):
-        name = os.path.splitext(f)[0] + ".jpg"
+        name = site_name(f)
         data = shrink(os.path.join(a.dir, f))
         req = urllib.request.Request(f"{site}/label/upload?name={urllib.parse.quote(name)}",
                                      data=data, method="POST",
