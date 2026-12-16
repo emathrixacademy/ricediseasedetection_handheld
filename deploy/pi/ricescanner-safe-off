@@ -1,0 +1,27 @@
+#!/bin/sh
+# ricescanner-safe-off -- tell the operator, on the ESP32's TFT, that the
+# power switch can now be used.
+#
+# Installed in /usr/lib/systemd/system-shutdown/. systemd runs every program
+# there at the very end of a shutdown, after all services have stopped and
+# every filesystem has been unmounted or remounted read-only, just before the
+# Pi powers off. So when this message appears the SD card is safe.
+#
+# The Pi's own green LED is inside the case, so without this the operator
+# had no way to tell a finished shutdown from a stuck one: the ESP32 stays
+# powered and keeps showing "SHUTTING DOWN" either way.
+#
+# $1 is poweroff, halt, reboot or kexec.
+case "$1" in
+    poweroff|halt) ;;
+    *) exit 0 ;;
+esac
+
+PORT=/dev/ttyAMA0
+BAUD=921600          # pi5/config.py UART_BAUD, esp32 UART2_BAUD
+
+[ -c "$PORT" ] || exit 0
+stty -F "$PORT" "$BAUD" raw -echo 2>/dev/null || exit 0
+printf 'CMD:SHOW:WARNING:SAFE TO SWITCH OFF|The scanner has shut down. You can switch it off now.\n' > "$PORT"
+sleep 1              # let the UART drain before the power goes
+exit 0

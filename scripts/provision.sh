@@ -186,6 +186,15 @@ CONF
 ok "journal moved to RAM (less metadata churn on the card)"
 echo "mmcblk0" | sudo tee /sys/block/mmcblk0/queue/scheduler >/dev/null 2>&1 || true
 
+# MENU -> SHUT DOWN? -> SCAN powers the Pi off; this hook puts
+# "SAFE TO SWITCH OFF" on the ESP32's screen once the card is unmounted.
+if sudo install -m 755 "$REPO_DIR/deploy/pi/ricescanner-safe-off" \
+        /usr/lib/systemd/system-shutdown/ricescanner-safe-off; then
+    ok "shutdown hook installed (SAFE TO SWITCH OFF on the TFT)"
+else
+    bad "could not install the shutdown hook"; FAILED=1
+fi
+
 printf '\n%s────────────────────────────────────────────────%s\n' "$B" "$O"
 if [ "$FAILED" = 0 ]; then
     printf '%sProvisioning complete.%s\n' "$G$B" "$O"

@@ -12,7 +12,8 @@ Buttons (on the ESP32, forwarded as DATA:BUTTON:<n>):
             (result and "What to do" only once there is a scan)
 
 Shutting down: MENU until "SHUT DOWN?", then SCAN to confirm (MODE or MENU
-cancels). The Pi powers off cleanly; switch off once its green LED stops.
+cancels). The Pi powers off cleanly; switch off once the screen says SAFE TO
+SWITCH OFF (deploy/pi/ricescanner-safe-off, a systemd shutdown hook).
 
 Every subsystem is imported defensively: if a package or its hardware is
 missing the scanner keeps running in a degraded (mock) mode, and says so on
@@ -506,8 +507,8 @@ class RiceScanner:
         if self.lcd:
             self.lcd.show_warning(
                 "SHUTTING DOWN",
-                "Wait about 15 s until the Pi's green light stops, "
-                "then switch the scanner off.")
+                "Do not switch off yet. Wait for SAFE TO SWITCH OFF "
+                "(about 15 s).")
         self.close()                       # cameras and UART released first
         try:
             subprocess.run(shlex.split(config.SHUTDOWN_COMMAND),
