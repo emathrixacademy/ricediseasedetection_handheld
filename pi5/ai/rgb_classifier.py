@@ -4,13 +4,14 @@ import time
 
 import numpy as np
 
-from .model_loader import load_model, probs_in_config_order, resolve_model_path
+from .leaf_features import FeatureModel
+from .model_loader import load_first, probs_in_config_order
 
 try:
-    from config import (CLASSES, IMAGE_SIZE, NORM_MEAN, NORM_STD,
+    from config import (CLASSES, FEATURE_MODEL_PATH, IMAGE_SIZE, NORM_MEAN, NORM_STD,
                         RGB_MODEL_CANDIDATES, RGB_MODEL_PATH)
 except ImportError:  # pragma: no cover
-    from pi5.config import (CLASSES, IMAGE_SIZE, NORM_MEAN, NORM_STD,
+    from pi5.config import (CLASSES, FEATURE_MODEL_PATH, IMAGE_SIZE, NORM_MEAN, NORM_STD,
                             RGB_MODEL_CANDIDATES, RGB_MODEL_PATH)
 
 
@@ -18,12 +19,13 @@ class RGBClassifier:
     """Classify rice leaf RGB images into one of the disease CLASSES."""
 
     def __init__(self, model_path=None):
-        path = resolve_model_path(model_path or RGB_MODEL_PATH, RGB_MODEL_CANDIDATES)
-        self.model = load_model(path)
+        self.model = load_first(model_path or RGB_MODEL_PATH, RGB_MODEL_CANDIDATES)
         self.classes = CLASSES
         self.backend = getattr(self.model, "backend", "mock")
         # True when load_model fell back to random logits.
         self.mock = self.backend == "mock"
+        # Colour measurements blended in only when training found they help.
+        self.features = FeatureModel(None if self.mock else FEATURE_MODEL_PATH)
 
     def preprocess(self, img):
         """Resize to 224x224, scale to [0,1], normalize, return NCHW float32."""
@@ -49,7 +51,15 @@ class RGBClassifier:
 
     @staticmethod
     def _resize(arr, size):
-        """Lightweight nearest-neighbor resize (avoids a hard PIL/cv2 dep)."""
+        """Bilinear resize as in training (torchvision Resize), nearest without PIL."""
+        try:
+            from PIL import Image
+
+            src = arr if arr.max() > 1.0 else arr * 255.0
+            img = Image.fromarray(np.clip(src, 0, 255).astype(np.uint8))
+            return np.asarray(img.resize((size[1], size[0]), Image.BILINEAR), np.float32)
+        except ImportError:  # pragma: no cover
+            pass
         h, w = arr.shape[:2]
         yi = (np.linspace(0, h - 1, size[0])).astype(int)
         xi = (np.linspace(0, w - 1, size[1])).astype(int)
@@ -60,6 +70,7 @@ class RGBClassifier:
         start = time.perf_counter()
         tensor = self.preprocess(img)
         logits = self.model(tensor)
+        logits = self.features.blend_logits(logits, self.model.class_names, img)
         probs = probs_in_config_order(logits, self.model.class_names, self.classes)
         pred = max(probs, key=probs.get)
         elapsed_ms = (time.perf_counter() - start) * 1000.0
@@ -71,6 +82,7 @@ class RGBClassifier:
             "backend": self.backend,
             "processing_time_ms": round(elapsed_ms, 2),
             "mock": self.mock,
+            "features_blended": self.features.active,
         }
 
 

@@ -24,6 +24,7 @@ the console, the screen and in every stored row.
 """
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -278,6 +279,12 @@ class RiceScanner:
         elif self.nir_clf is not None and nir_img is not None:
             ndvi = round(self.nir_clf.compute_ndvi(nir_img), 4)
 
+        # Standard curve (training/calibrate_standards.py): peak current -> uM.
+        for r in readings:
+            conc = (self.bio_clf.concentration(r["analyte"], r["features"].get("peak_height_ua"))
+                    if self.bio_clf and r.get("features") else None)
+            if conc:
+                r["concentration_um"], r["concentration_text"] = round(conc[0], 3), conc[1]
         valid = {r["analyte"]: r["features"] for r in readings if r.get("features")}
         bio_res = self.bio_clf.predict(valid) if self.bio_clf else None
 
@@ -337,8 +344,9 @@ class RiceScanner:
             for r in readings:
                 label = config.ANALYTES.get(r["analyte"], {}).get("label", r["analyte"])
                 f = r.get("features")
-                details[label] = (f"{f['peak_height_ua']:.2f} uA" if f
-                                  else r.get("status", "-").replace("_", " ").lower())
+                details[label] = (r.get("concentration_text")
+                                  or (f"{f['peak_height_ua']:.2f} uA" if f
+                                      else r.get("status", "-").replace("_", " ").lower()))
             details["Fused"] = "+".join(fused.get("modalities", [])) or "-"
             self.lcd.show_result(
                 fused.get("final_diagnosis", "unknown"),
@@ -354,11 +362,34 @@ class RiceScanner:
             except Exception:
                 pass
 
-        # 6. Persist
+        # 6. Persist: always to the scan log (training data), and to the db if set up
+        self._log_to_file(result, ts)
         if self.use_db:
             self._log_to_db(result, session_notes)
 
         return result
+
+    def _log_to_file(self, result, ts):
+        """Append the scan to config.SCAN_LOG (one JSON object per line).
+
+        This is the training record of the scanner's own captures: the image
+        files, every model output and the biosensor readings with their
+        curves. scripts/pull_scans.sh copies it to the PC; once a scan's
+        plant is confirmed (labelled), training/train_nir_device.py and
+        training/calibrate_biosensor.py --device learn from it.
+        """
+        rec = {"scan_id": result["scan_id"], "time": ts,
+               "rgb_path": result.get("rgb_path"), "nir_path": result.get("nir_path"),
+               "ndvi": result.get("ndvi"), "rgb": result.get("rgb"), "nir": result.get("nir"),
+               "biosensor": result.get("biosensor"),
+               "fused": result.get("fused"), "mock": result.get("mock"),
+               "degraded": result.get("degraded"), "battery_v": result.get("battery_v")}
+        try:
+            os.makedirs(os.path.dirname(config.SCAN_LOG) or ".", exist_ok=True)
+            with open(config.SCAN_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, default=str) + "\n")
+        except Exception as exc:  # noqa: BLE001 - a full disk must not stop the scan
+            print(f"[main] scan log write failed: {exc}")
 
     def _log_to_db(self, result, session_notes):
         """Write a scan to every table: session, images, biosensor, fusion."""

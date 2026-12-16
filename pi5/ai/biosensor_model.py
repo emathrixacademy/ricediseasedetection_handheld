@@ -36,7 +36,7 @@ class BiosensorClassifier:
         self.path = path
         self.classes = list(classes or CLASSES)
         self.calibration = None
-        if path and os.path.exists(path):
+        if path and os.path.exists(path):  # class calibration and/or standard curves
             try:
                 with open(path, encoding="utf-8") as f:
                     self.calibration = json.load(f)
@@ -50,6 +50,25 @@ class BiosensorClassifier:
     @property
     def calibrated(self):
         return bool(self.calibration and self.calibration.get("analytes"))
+
+    def concentration(self, analyte, peak_ua):
+        """(value in uM, screen text) from the standard curve, or None without one.
+
+        Clamped to what the standards covered: below the LOD reads "< LOD",
+        beyond the highest standard "> <max>". Never extrapolated.
+        """
+        cv = ((self.calibration or {}).get("standards") or {}).get(analyte)
+        if not cv or not cv.get("slope_ua_per_um") or peak_ua is None:
+            return None
+        c = (float(peak_ua) - cv["intercept_ua"]) / cv["slope_ua_per_um"]
+        lo, hi = cv["range_um"]
+        if cv.get("lod_um") is not None and c < cv["lod_um"]:
+            return c, "< LOD"
+        if c > hi:
+            return c, f"> {hi:g} uM"
+        if c < lo:
+            return c, f"< {lo:g} uM"
+        return c, f"{c:.0f} uM" if c >= 10 else f"{c:.1f} uM"
 
     def predict(self, readings):
         """Class probabilities from ``{analyte: features}``, or None.

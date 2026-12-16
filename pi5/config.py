@@ -48,6 +48,9 @@ NIR_MODEL_CANDIDATES = [os.path.join(MODEL_DIR, f) for f in
 RGB_MODEL_PATH = os.getenv("RGB_MODEL_PATH")
 NIR_MODEL_PATH = os.getenv("NIR_MODEL_PATH")
 HAILO_HEF_PATH = os.path.join(MODEL_DIR, "rgb_model.hef")  # hailo_inference demo
+# Colour-measurement model blended with the RGB model (pi5/ai/leaf_features.py);
+# written by training/train_farm.py only when it helps. Absent -> CNN alone.
+FEATURE_MODEL_PATH = os.getenv("FEATURE_MODEL_PATH", os.path.join(MODEL_DIR, "feature_model.json"))
 
 # NIR model input: one channel, normalised like training/train_nir.py.
 NIR_NORM_MEAN = 0.45
@@ -198,6 +201,8 @@ CAPTURE_RESOLUTION = (640, 480)      # native capture size
 # ---------------------------------------------------------------------------
 
 IMAGE_DIR = "pi5/data/images"
+# Every scan, one JSON line: the scanner's own training record (pi5/main.py).
+SCAN_LOG = os.getenv("SCAN_LOG", "pi5/data/scans.jsonl")
 
 # Late-fusion scalar weights (dict form provided above as FUSION_WEIGHTS)
 FUSION_WEIGHT_RGB = FUSION_WEIGHTS["rgb"]

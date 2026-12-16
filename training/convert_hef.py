@@ -1,4 +1,8 @@
-"""Convert an ONNX model to a Hailo-8 HEF using the Hailo toolchain.
+"""Convert an ONNX model to a Hailo-8 HEF using the Hailo toolchain (CLI wrapper).
+
+Prefer training/hailo_compile.py (DFC Python API, checks the quantised model
+against the float one); see docs/RETRAINING.md. This older wrapper is kept
+for the hailo CLI.
 
 This shells out to the Hailo Dataflow Compiler / Model Zoo CLI. Because the
 Hailo SDK is often absent on dev machines, the script supports a ``--dry-run``

@@ -229,6 +229,26 @@ def load_model(path, num_classes=NUM_CLASSES):
     return _mock_wrapper(num_classes)
 
 
+def load_first(explicit, candidates, num_classes=NUM_CLASSES):
+    """Load ``explicit``, else the first candidate that loads on a real backend.
+
+    The candidates run fastest first (.hef, .onnx, .pt). A .hef that cannot
+    run -- HailoRT missing, device busy, compiled for another HailoRT -- must
+    fall through to the .onnx, not to random mock predictions.
+    """
+    if explicit:
+        return load_model(explicit, num_classes)
+    present = [c for c in candidates if os.path.exists(c)]
+    for path in present:
+        wrapper = load_model(path, num_classes)
+        if wrapper.backend != "mock":
+            return wrapper
+        print(f"[model_loader] {os.path.basename(path)} unusable; trying the next model")
+    if not present:
+        resolve_model_path(None, candidates)          # prints which files were looked for
+    return load_model(None, num_classes)              # loud random mock
+
+
 def probs_in_config_order(logits, model_names, classes=CLASSES, disabled=None):
     """Softmax the logits and return ``{class: prob}`` for ``classes``.
 

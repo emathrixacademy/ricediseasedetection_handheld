@@ -9,6 +9,8 @@ Readings come from either source:
 
 * ``--csv readings.csv``: columns ``class,analyte`` plus the feature columns
   (peak_height_ua, peak_voltage_v, ...), one row per valid reading.
+* ``--device DIR``: the scanner's own scan log and labelled captures
+  (scripts/pull_scans.sh, then scripts/label_photos.py --suffix _rgb.png).
 * ``--db``: the scanner's database. A scan counts when its session's
   ``plant_condition`` is set to the confirmed class and the reading's status
   is OK.
@@ -17,6 +19,7 @@ Usage::
 
     python calibrate_biosensor.py --db --output ../pi5/models/biosensor_calibration.json
     python calibrate_biosensor.py --csv readings.csv --output ...
+    python calibrate_biosensor.py --device training/dataset/device --output ...
 """
 
 import argparse
@@ -57,6 +60,45 @@ def rows_from_db():
                 yield cls, reading.analyte, reading.features
 
 
+def device_labels(device_dir):
+    """{scan_id: confirmed class} from the labelled scanner captures.
+
+    Labels come from scripts/label_photos.py run on <device_dir>/images
+    (file names <time>_<scan_id>_rgb.png).
+    """
+    path = os.path.join(device_dir, "images", "labels.csv")
+    if not os.path.isfile(path):
+        raise SystemExit(f"no labels at {path}: label the captures first "
+                         f"(scripts/label_photos.py --dir {device_dir}/images --suffix _rgb.png)")
+    out = {}
+    with open(path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            parts = r["file"].split("_")
+            if len(parts) >= 3 and r.get("label"):
+                out[parts[1]] = r["label"]
+    return out
+
+
+def device_scans(device_dir):
+    with open(os.path.join(device_dir, "scans.jsonl"), encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                yield json.loads(line)
+
+
+def rows_from_device(device_dir):
+    """Valid biosensor readings of scans whose plant condition was confirmed."""
+    labels = device_labels(device_dir)
+    for scan in device_scans(device_dir):
+        cls = labels.get(scan.get("scan_id"))
+        if not cls or scan.get("mock"):
+            continue
+        for r in scan.get("biosensor") or []:
+            if r.get("status") == "OK" and r.get("features") and not r.get("mock"):
+                yield cls, r.get("analyte"), r["features"]
+
+
 def build(rows, features=DEFAULT_FEATURES):
     data = {}
     for cls, analyte, feats in rows:
@@ -93,10 +135,20 @@ def main():
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--csv", help="readings CSV (class, analyte, feature columns)")
     src.add_argument("--db", action="store_true", help="read from the scanner database")
+    src.add_argument("--device", metavar="DIR",
+                     help="scanner captures pulled with scripts/pull_scans.sh, labelled")
     parser.add_argument("--output", required=True, help="calibration JSON to write")
     args = parser.parse_args()
 
-    cal = build(rows_from_csv(args.csv) if args.csv else rows_from_db())
+    rows = (rows_from_csv(args.csv) if args.csv else
+            rows_from_device(args.device) if args.device else rows_from_db())
+    cal = build(rows)
+    # Keep the standard curves (training/calibrate_standards.py) already in the file.
+    if os.path.isfile(args.output):
+        with open(args.output, encoding="utf-8") as f:
+            old = json.load(f)
+        if old.get("standards"):
+            cal["standards"] = old["standards"]
     if not cal["analytes"]:
         raise SystemExit("[calibrate] no class had enough readings; nothing written")
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)

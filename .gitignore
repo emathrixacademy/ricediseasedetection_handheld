@@ -20,7 +20,12 @@ models/
 training/dataset/raw/
 training/dataset/split/
 training/dataset/processed/
+# Farm labels and photo cache: private (training/train_farm.py)
+training/dataset/farm/
+# The scanner's own captures pulled from the Pi (scripts/pull_scans.sh)
+training/dataset/device/
 pi5/data/images/*
+pi5/data/scans.jsonl
 !pi5/data/images/.gitkeep
 pi5/models/*
 !pi5/models/.gitkeep

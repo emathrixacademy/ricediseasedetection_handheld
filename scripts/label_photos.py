@@ -8,6 +8,7 @@ can stop and resume at any time.
 
     python scripts/label_photos.py
     python scripts/label_photos.py --dir "path/to/photos" --port 8765
+    python scripts/label_photos.py --dir training/dataset/device/images --suffix _rgb.png
 
 Keyboard: 1-9 and 0 pick a label, Left/Right move between photos,
 U jumps to the next unlabelled photo.
@@ -49,11 +50,11 @@ FIELDS = ["file", "label", "labelled_by", "note", "time"]
 
 
 class Store:
-    def __init__(self, photo_dir, out):
+    def __init__(self, photo_dir, out, suffix=None):
         self.dir = photo_dir
         self.out = out
-        self.files = sorted(f for f in os.listdir(photo_dir)
-                            if f.lower().endswith((".jpg", ".jpeg", ".png")))
+        ends = (suffix.lower(),) if suffix else (".jpg", ".jpeg", ".png")
+        self.files = sorted(f for f in os.listdir(photo_dir) if f.lower().endswith(ends))
         self.rows = {}
         if os.path.exists(out):
             with open(out, newline="", encoding="utf-8") as f:
@@ -186,10 +187,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dir", default=DEFAULT_DIR, help="folder of photos")
     ap.add_argument("--out", help="CSV to write (default: labels.csv in --dir)")
+    ap.add_argument("--suffix", help="only files ending in this, e.g. _rgb.png for scanner captures")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
-    store = Store(a.dir, a.out or os.path.join(a.dir, "labels.csv"))
+    store = Store(a.dir, a.out or os.path.join(a.dir, "labels.csv"), a.suffix)
     # 127.0.0.1 only: the photos are private and must not be served to the network.
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(store))
     url = f"http://127.0.0.1:{a.port}/"

@@ -4,7 +4,7 @@ import time
 
 import numpy as np
 
-from .model_loader import load_model, probs_in_config_order, resolve_model_path
+from .model_loader import load_first, probs_in_config_order
 
 try:
     from config import (CLASSES, IMAGE_SIZE, NDVI_NIR_CHANNEL, NDVI_VIS_CHANNEL,
@@ -42,8 +42,7 @@ class NIRClassifier:
     """
 
     def __init__(self, model_path=None):
-        path = resolve_model_path(model_path or NIR_MODEL_PATH, NIR_MODEL_CANDIDATES)
-        self.model = load_model(path)
+        self.model = load_first(model_path or NIR_MODEL_PATH, NIR_MODEL_CANDIDATES)
         self.classes = CLASSES
         self.backend = getattr(self.model, "backend", "mock")
         # True when load_model fell back to random logits.
