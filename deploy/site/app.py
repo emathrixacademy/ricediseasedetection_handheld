@@ -16,10 +16,12 @@ from __future__ import annotations
 import html
 import json
 import os
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import labeler
 import model_page
 import samples_page
 import wiring
@@ -183,7 +185,8 @@ the I&sup2;C bus, the potentiostat and the electrodes. Printable from the browse
 <li><a href="/advice">Recommendations (What to do)</a></li>
 <li><a href="/wiring">Wiring schematics of every part</a></li></ul>
 <p class="muted">eMathrix Technologies &middot; Block 6 Lot 28 Katapatan Main Road, Banaybanay,
-Cabuyao City, Laguna</p>""", "Handheld rice plant health scanner: RGB and near-infrared imaging, "
+Cabuyao City, Laguna</p>
+<p class="muted" style="margin-top:40px;font-size:12px"><a href="/label" rel="nofollow">Team sign-in</a></p>""", "Handheld rice plant health scanner: RGB and near-infrared imaging, "
         "a microneedle biosensor and on-device AI.")
 
 
@@ -482,9 +485,80 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, ADVISORY_JSON.read_bytes(), "application/json")
         if path == "/wiring":
             return self._send(200, wiring_page())
+        if path == "/label" or path.startswith("/label/"):
+            return self._label_get(path)
         return self._send(404, page("Not found", '<p>Page not found. <a href="/">Project page</a></p>'))
 
     do_GET = do_HEAD = _route
+
+    # -- /label: private photo labelling (see labeler.py) --------------------------------
+    PRIVATE = {"X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store",
+               "Referrer-Policy": "no-referrer"}
+
+    def _label_page(self, body: str, status: int = 200, headers: dict | None = None) -> None:
+        h = dict(self.PRIVATE, **(headers or {}))
+        self._send(status, page("Photo labelling", body, wide=True, extra=labeler.APP_CSS), headers=h)
+
+    def _label_get(self, path: str) -> None:
+        if not labeler.enabled():
+            return self._label_page(labeler.not_set_up_body(), 404)
+        if not labeler.signed_in(self.headers.get("Cookie", "")):
+            if path == "/label":
+                return self._label_page(labeler.login_body())
+            return self._send(401, "sign in first", "text/plain", self.PRIVATE)
+        if path == "/label":
+            return self._label_page(labeler.app_body())
+        if path == "/label/api/state":
+            return self._send(200, labeler.state(), "application/json", self.PRIVATE)
+        if path == "/label/labels.csv":
+            return self._send(200, labeler.labels_csv_bytes(), "text/csv; charset=utf-8",
+                              dict(self.PRIVATE, **{"Content-Disposition":
+                                                    'attachment; filename="farm_labels.csv"'}))
+        if path.startswith("/label/photo/"):
+            name = urllib.parse.unquote(path[len("/label/photo/"):])
+            if name in labeler.photos():            # only listed photos, never a path
+                ctype = "image/png" if name.lower().endswith(".png") else "image/jpeg"
+                return self._send(200, (labeler.PHOTOS / name).read_bytes(), ctype,
+                                  dict(self.PRIVATE, **{"Cache-Control": "private, max-age=86400"}))
+        return self._send(404, "not found", "text/plain", self.PRIVATE)
+
+    def do_POST(self) -> None:
+        path = urllib.parse.urlparse(self.path).path.rstrip("/")
+        n = int(self.headers.get("Content-Length") or 0)
+        if not labeler.enabled() or not path.startswith("/label") or n > 20_000_000:
+            return self._send(404, "not found", "text/plain")
+        body = self.rfile.read(n)
+        if path == "/label/login":
+            given = urllib.parse.parse_qs(body.decode("utf-8", "replace")).get("password", [""])[0]
+            if labeler.password_ok(given):
+                return self._send(303, "", headers=dict(self.PRIVATE, Location="/label",
+                                                       **{"Set-Cookie": labeler.cookie_value()}))
+            time.sleep(1.5)                          # slow down guessing
+            return self._label_page(labeler.login_body(error=True), 401)
+        if path == "/label/logout":
+            return self._send(204, "", headers={"Set-Cookie": labeler.cookie_value(clear=True)})
+        if path == "/label/upload":                  # scripts/upload_farm_photos.py
+            if not labeler.password_ok(self.headers.get("X-Label-Password", "")):
+                time.sleep(1.5)
+                return self._send(401, "wrong password", "text/plain")
+            name = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name", [""])[0]
+            try:
+                return self._send(200, labeler.save_photo(name, body), "text/plain")
+            except ValueError as exc:
+                return self._send(400, str(exc), "text/plain")
+        if not labeler.signed_in(self.headers.get("Cookie", "")):
+            return self._send(401, "sign in first", "text/plain")
+        if path == "/label/api/label":
+            try:
+                d = json.loads(body)
+                file, label = str(d.get("file", "")), str(d.get("label", ""))
+                if file not in labeler.photos() or (label and label not in labeler.VALID):
+                    return self._send(400, "bad label or file", "text/plain")
+                labeler.save_label(file, label, str(d.get("who", "")), str(d.get("note", "")))
+                return self._send(200, "ok", "text/plain", self.PRIVATE)
+            except (ValueError, OSError) as exc:
+                return self._send(500, f"not saved: {exc}", "text/plain")
+        return self._send(404, "not found", "text/plain")
 
     def log_message(self, fmt: str, *args: object) -> None:  # no IPs in the logs
         status = args[1] if len(args) > 1 else ""
