@@ -33,3 +33,13 @@ def test_resize_is_bilinear_like_training():
     assert out.shape == (224, 224, 3)
     # Nearest-neighbour would keep pure 0/255 rows; bilinear blends them.
     assert 60 < out.mean() < 195 and out.std() < 100
+
+
+def test_pi_requirements_include_the_model_runtime():
+    """provision.sh installs requirements.txt only: without onnxruntime the
+    scanner would silently run on random mock predictions."""
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "requirements.txt"), encoding="utf-8") as f:
+        reqs = f.read()
+    assert "\nonnxruntime" in reqs

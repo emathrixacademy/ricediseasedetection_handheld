@@ -13,7 +13,6 @@ on the screen and in every stored scan.
 """
 
 import json
-import os
 
 try:
     from config import ADVISORY_PATH

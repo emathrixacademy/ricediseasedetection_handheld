@@ -195,7 +195,7 @@ def train(cfg, data_root=None, in_channels=3, model_name="rgb_classifier", init_
         print(f"[train] using the dataset's {num_classes} -- a head sized for "
               f"absent classes would train dead outputs")
     if class_names != list(cfg.get("class_names", [])):
-        print(f"[train] NOTE: label order comes from the dataset "
+        print("[train] NOTE: label order comes from the dataset "
               f"(alphabetical), not the config file.")
         print(f"[train]   dataset: {class_names}")
         print(f"[train]   config : {list(cfg.get('class_names', []))}")

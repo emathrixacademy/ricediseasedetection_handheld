@@ -155,13 +155,18 @@ class VirtualESP32:
     # -- command dispatch, mirroring dispatch() in main.cpp -----------------
 
     def handle(self, cmd):
-        if cmd == "CMD:SCAN":
+        if cmd in ("CMD:SCAN", "CMD:SCAN:H2O2", "CMD:SCAN:NO3"):
+            analyte = "NO3" if cmd.endswith("NO3") else "H2O2"
             peak_ua, peak_v, re_v, points, duration = self.run_dpv()
             self._emit(
-                f"DATA:BIOSENSOR:{peak_ua:.3f},{peak_v:.4f},{re_v:.4f},"
+                f"DATA:BIOSENSOR:{analyte}:OK:{peak_ua:.4f},{peak_v:.4f},{re_v:.4f},"
                 f"{json.dumps(points, separators=(',', ':'))}",
                 after=duration,
             )
+        elif cmd.startswith("CMD:SHOW:"):
+            pass                              # firmware draws the screen, no reply
+        elif cmd.startswith("CMD:IMG:"):
+            self._emit("ACK:IMG")
         elif cmd == "CMD:BATTERY":
             self._emit(f"DATA:BATTERY:{self.battery_v:.3f}")
         elif cmd in ("CMD:LED:ON", "CMD:LED:OFF", "CMD:LED:BLINK"):
@@ -330,6 +335,8 @@ def scenario_diagnosis(speed):
     """Full pipeline: two samples through biosensor -> fusion -> diagnosis."""
     rule("4. FULL DIAGNOSIS CYCLE -- healthy vs infected")
 
+    from pi5.ai.biosensor_model import BiosensorClassifier
+    from pi5.ai.dpv_features import extract_features
     from pi5.ai.fusion import DecisionFusion
     from pi5.config import CLASSES
 
@@ -347,7 +354,10 @@ def scenario_diagnosis(speed):
         bridge.set_led("ON")
 
         peak = reading.get("peak_current_ua") or 0.0
-        bio_signal = max(0.0, min(1.0, peak / 50.0))   # same as main.py
+        # Same path as pi5/main.py: features from the curve, then the calibrated
+        # biosensor model (None until calibrated -> imaging alone, as on the device).
+        feats = extract_features(reading.get("raw_json") or [])
+        bio = BiosensorClassifier().predict({reading.get("analyte", "H2O2"): feats})             if feats else None
 
         # Imaging evidence consistent with the sample (stands in for the
         # unavailable trained models -- see report section 7).
@@ -358,16 +368,17 @@ def scenario_diagnosis(speed):
             rgb = {"probs": {c: (0.58 if c == "rice_blast" else 0.084) for c in CLASSES}}
             nir = {"probs": {c: (0.47 if c == "rice_blast" else 0.106) for c in CLASSES}}
 
-        fused = fusion.fuse(rgb, nir, biosensor_signal=bio_signal)
+        fused = fusion.fuse(rgb, nir, biosensor_result=bio)
 
         print(f"    DPV peak         : {peak:.2f} uA @ "
               f"{reading.get('peak_voltage_v')} V")
-        print(f"    biosensor signal : {bio_signal:.3f} "
-              f"(peak / 50 uA full scale)")
-        print(f"    biosensor weight : {fused['biosensor_weight']}")
+        print(f"    smoothed peak    : {feats['peak_height_ua'] if feats else '-'} uA "
+              f"(baseline-corrected, SNR {feats['snr'] if feats else '-'})")
+        print(f"    biosensor model  : {'used' if bio else 'not calibrated -> left out'}")
+        print(f"    modalities fused : {fused.get('modalities')}")
         print(f"    DIAGNOSIS        : {fused['final_diagnosis']} "
               f"({fused['final_confidence']:.1%})")
-        rows.append((sample.label, peak, bio_signal, fused))
+        rows.append((sample.label, peak, bio, fused))
 
     return rows
 

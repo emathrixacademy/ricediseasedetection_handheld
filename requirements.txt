@@ -42,6 +42,9 @@ smbus2>=0.4
 
 # ── Serial link to the ESP32 ──────────────────────────────────────────────
 pyserial>=3.5
+# Runs the RGB model on the Pi's CPU (and is the fallback when the Hailo-8 HEF
+# cannot be used). Without it every scan would be a random mock prediction.
+onnxruntime>=1.16
 
 # ── Database ──────────────────────────────────────────────────────────────
 psycopg2-binary>=2.9
