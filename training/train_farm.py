@@ -412,7 +412,7 @@ def main():
     ap.add_argument("--pseudo-min", type=float, default=0.95)
     ap.add_argument("--sources", default=",".join(st.SOURCES), help="public datasets to keep")
     ap.add_argument("--cap", type=int, default=800, help="max public photos per source and class")
-    ap.add_argument("--init-from", default=os.path.join(ROOT, "runs", "public_v3", "model.pt"))
+    ap.add_argument("--init-from", default=os.path.join(ROOT, "runs", "public_v4", "model.pt"))
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--farm-weight", type=float, default=4.0,

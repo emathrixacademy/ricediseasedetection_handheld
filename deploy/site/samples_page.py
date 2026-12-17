@@ -15,9 +15,14 @@ HERE = Path(__file__).resolve().parent
 SAMPLES_DIR = HERE / "samples"
 SAMPLE_FILE = re.compile(r"^(sample_\d{2}_(rgb\.jpg|index\.png)|samples\.json)$")
 LABELS = {"healthy": "Healthy", "rice_blast": "Rice blast",
+          "bacterial_leaf_blight": "Bacterial leaf blight",
+          "bacterial_leaf_streak": "Bacterial leaf streak",
+          "brown_spot": "Brown spot", "tungro": "Tungro", "leaf_scald": "Leaf scald",
+          "bacterial_panicle_blight": "Bacterial panicle blight",
+          "stem_borer": "Stem borer (dead heart)", "hispa": "Rice hispa",
+          "leaf_folder": "Rice leaf folder",
           "nitrogen_deficiency": "Nitrogen deficiency",
-          "other_nutrient_deficiency": "Other deficiency (P/K, not shown by the scanner)",
-          "bacterial_leaf_blight": "Bacterial leaf blight"}
+          "other_nutrient_deficiency": "Other deficiency (P/K, not shown by the scanner)"}
 
 SAMPLES_CSS = """
 .sample{border:1px solid var(--line);border-left:6px solid var(--bad);border-radius:14px;
@@ -110,18 +115,18 @@ average). The scanner's NoIR camera gives true NDVI.</figcaption></figure>
 </article>"""
 
 
-ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight", "nitrogen_deficiency",
-         "other_nutrient_deficiency"]
+ORDER = list(LABELS)
 
 
 def _confusion(t: dict, classes: list[str]) -> str:
     idx = {c: i for i, c in enumerate(classes)}
     cm = t["confusion"]
-    present = [c for c in ORDER if sum(cm[idx[c]]) > 0]
+    order = [c for c in ORDER if c in idx]
+    present = [c for c in order if sum(cm[idx[c]]) > 0]
     rows = "".join(
         f"<tr><th>{_e(LABELS[a])}</th>" + "".join(
-            f'<td class="n">{cm[idx[a]][idx[b]]}</td>' for b in ORDER) + "</tr>" for a in present)
-    head = "".join(f'<th class="n">{_e(LABELS[b])}</th>' for b in ORDER)
+            f'<td class="n">{cm[idx[a]][idx[b]]}</td>' for b in order) + "</tr>" for a in present)
+    head = "".join(f'<th class="n">{_e(LABELS[b])}</th>' for b in order)
     return (f'<div class="wrap"><table><tr><th>Label (rows) / model output (columns)</th>{head}</tr>'
             f"{rows}</table></div>")
 
@@ -130,7 +135,7 @@ def _metrics(t: dict, d: dict, headline: str) -> str:
     cls = "".join(
         f'<div class="metric"><b>{100 * t["per_class"][c]["recall"]:.0f}%</b>'
         f'<span>{_e(LABELS[c])} found (recall), {t["per_class"][c]["test_photos"]} photos</span></div>'
-        for c in ORDER if t["per_class"][c]["test_photos"])
+        for c in ORDER if c in t["per_class"] and t["per_class"][c]["test_photos"])
     src = "".join(
         f'<div class="metric"><b>{100 * v["accuracy"]:.0f}%</b>'
         f'<span>{_e(_src_name(d, k))}, {v["photos"]} photos</span></div>'
@@ -235,9 +240,10 @@ photos from {len(sets)} public datasets.</p>
 <p class="note"><b>What this is, and what it is not.</b> These are real field photos and the
 model's real answers on photos it never saw during training. It is a <b>stand-in</b> for the
 scanner: the photos come from other cameras and other countries, only the colour model is
-tested (the public photos have no near-infrared image and no biosensor reading), and only
-four of the scanner's six conditions have public photos. Water deficit and heat stress need the
-research team's own captures. Labels are the datasets' authors', not
+tested (the public photos have no near-infrared image and no biosensor reading), and the
+conditions were chosen for the Philippines (tungro, brown spot, stem borer and others added),
+but six of them come from a single dataset each, so the model may partly recognise the dataset
+rather than the disease. Water deficit and heat stress need the research team's own captures. Labels are the datasets' authors', not
 re-checked by an agriculturist.</p>
 
 {cross}

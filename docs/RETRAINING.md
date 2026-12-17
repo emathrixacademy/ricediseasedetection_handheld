@@ -34,7 +34,7 @@ python training/train_farm.py              # report only
 python training/train_farm.py --export     # install if not worse on the farm test
 ```
 
-* Starts from the public-dataset model (`runs/public_v3/model.pt`) and fine-tunes on
+* Starts from the public-dataset model (`runs/public_v4/model.pt`) and fine-tunes on
   public + farm photos; farm photos are drawn 4x as often (`--farm-weight`).
 * Farm photos are split 60/20/20 by whole groups (near-duplicates and photos taken
   within 90 s are one plant). The farm test set is never trained on.
