@@ -1,7 +1,7 @@
 """Print the website's Model details page to deploy/site/<PDF_NAME>.
 
 Run after changing the model page or retraining:  python scripts/make_model_pdf.py
-Starts the site locally, prints /model-print with Microsoft Edge (Playwright), stops it.
+Starts the site locally, prints /model-print with Edge, Chrome or Playwright's Chromium, stops it.
 The footer carries page numbers only, no dates.
 """
 
@@ -54,7 +54,16 @@ def main() -> None:
         time.sleep(1.5)
         out = SITE / PDF_NAME
         with sync_playwright() as p:
-            browser = p.chromium.launch(channel="msedge")
+            browser = None
+            for channel in ("msedge", "chrome", None):      # whichever is installed
+                try:
+                    browser = p.chromium.launch(channel=channel) if channel else p.chromium.launch()
+                    break
+                except Exception:  # noqa: BLE001 - try the next browser
+                    continue
+            if browser is None:
+                raise SystemExit("no browser for printing: install Edge or Chrome, "
+                                 "or run: playwright install chromium")
             page = browser.new_page(color_scheme="light")
             page.goto(f"http://127.0.0.1:{port}/model-print", wait_until="networkidle")
             page.pdf(path=str(out), format="A4", print_background=True,

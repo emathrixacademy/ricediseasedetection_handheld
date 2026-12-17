@@ -39,14 +39,20 @@ FIELD_DATA = {
     "scenes": 319,
     "camera": "phone camera, whole plants in the field",
     "labelled": False,
-    "scanner_shows": [("Healthy", 201), ("Rice blast", 227), ("Bacterial leaf blight", 49),
-                      ("Uncertain result", 28)],
+    # All 505 photos are of diseased plants (the team photographed only sick rice). A first
+    # AI-assisted labelling was rejected because it called many of them healthy.
+    "status": "all photos show diseased plants; a first AI-assisted labelling was rejected "
+              "(it called diseased plants healthy); to be labelled by someone who knows the field",
+    # Model public_v4 on the photos, with the scanner's own rules (mirror averaging,
+    # "Uncertain result" below the advice confidence threshold).
+    "scanner_shows": [("Rice blast", 153), ("Healthy", 143), ("Rice hispa", 119),
+                      ("Uncertain result", 52), ("Tungro", 21), ("Brown spot", 11),
+                      ("Bacterial leaf blight", 5), ("Bacterial panicle blight", 1)],
 }
 
 PDF_NAME = "rice-scanner-model-details.pdf"
 
-ORDER = ["healthy", "rice_blast", "bacterial_leaf_blight", "nitrogen_deficiency",
-         "other_nutrient_deficiency"]
+ORDER = list(LABELS)        # every model class, in display order
 
 
 def _e(s: object) -> str:
@@ -150,8 +156,10 @@ records (model version {_e(m.get("version", ""))}).</p>
 <h2>At a glance</h2>
 <div class="wrap"><table>
 <tr><th>Part</th><th>Status</th></tr>
-<tr><td>Colour (RGB) model</td><td><b>Trained</b> on public photos; used by the scanner for healthy,
-rice blast and bacterial leaf blight</td></tr>
+<tr><td>Colour (RGB) model</td><td><b>Trained</b> on public photos for {len(m.get("classes", [])) - len(off) - 1}
+conditions common in the Philippines. Accurate on photos like its training data, but
+<b>not yet on photos from other cameras and fields</b> (cross-dataset test below); it needs the
+team's own labelled photos</td></tr>
 <tr><td>Nitrogen deficiency</td><td>Trained but <b>switched off</b> on the scanner until checked on
 scanner photos (it learned the photo setting of its single source)</td></tr>
 <tr><td>Water deficit, heat stress</td><td><b>Not trained</b>: no public photos; need the team's own
@@ -161,7 +169,7 @@ diagnosis.</td></tr>
 <tr><td>Biosensor</td><td><b>Not calibrated</b>; recorded but left out of the diagnosis</td></tr>
 <tr><td>Hailo-8</td><td><b>HEF not compiled yet</b>; runs on the Pi 5 processor (ONNX)</td></tr>
 <tr><td>Own farm field photos</td><td><b>{fd["photos"]} photos collected</b> by
-{_e(fd["collected_by"])}; {"labelled" if fd["labelled"] else "being labelled by condition"}</td></tr>
+{_e(fd["collected_by"])}; {"labelled" if fd["labelled"] else _e(fd["status"])}</td></tr>
 <tr><td>Training on scanner photos</td><td><b>{_e(DEPLOYMENT["scanner_photos"])}</b></td></tr>
 </table></div>
 

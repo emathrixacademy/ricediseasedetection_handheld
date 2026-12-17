@@ -97,8 +97,30 @@ python scripts/simulate.py         # hardware-in-the-loop simulation
 
 ## Disease Classes
 
-| Idx | Label | Type |
-|-----|-------|------|
+Chosen for the Philippines: common there, visible to the camera, and with public
+training photos (see `docs/RETRAINING.md`). The RGB model has 13 outputs; the scanner
+reports 14 conditions (water deficit and heat stress come from the NIR/biosensor side).
+
+| Label | Type |
+|-------|------|
+| `healthy` | Control |
+| `rice_blast` | Fungal: *Pyricularia oryzae* |
+| `bacterial_leaf_blight` | Bacterial: *Xanthomonas oryzae* pv. *oryzae* |
+| `bacterial_leaf_streak` | Bacterial: *X. oryzae* pv. *oryzicola* |
+| `brown_spot` | Fungal: *Cochliobolus miyabeanus* |
+| `tungro` | Viral (RTBV + RTSV), carried by the green leafhopper |
+| `leaf_scald` | Fungal |
+| `bacterial_panicle_blight` | Bacterial: *Burkholderia glumae* (grain rot) |
+| `stem_borer` | Insect: dead heart / white head |
+| `hispa` | Insect: rice hispa |
+| `leaf_folder` | Insect: rice leaf folder |
+| `nitrogen_deficiency` | Nutrient (switched off on the device until checked on own captures) |
+| `water_deficit`, `heat_stress` | Abiotic (NIR / biosensor) |
+
+Not yet in the model (no training photos): neck blast, sheath blight, sheath rot,
+false smut, rice bug damage. They can already be labelled on the site's label page.
+
+-----|-------|------|
 | 0 | `healthy` | Control |
 | 1 | `rice_blast` | Biotic — *Magnaporthe oryzae* |
 | 2 | `bacterial_leaf_blight` | Biotic — *Xanthomonas oryzae* pv. *oryzae* |
