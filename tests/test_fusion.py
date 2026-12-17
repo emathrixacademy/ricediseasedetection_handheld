@@ -39,10 +39,11 @@ def test_biosensor_can_change_the_class():
     """Leaf leaning healthy, strong calibrated biosensor evidence of blight.
 
     With the biosensor at weight 0.2 it overrides a weak imaging verdict
-    (30 % healthy) but not a firm one: that balance is set by FUSION_WEIGHTS.
+    (25 % healthy, the rest spread over the other 13 classes) but not a firm
+    one: that balance is set by FUSION_WEIGHTS and the number of classes.
     """
-    rgb = _confident("healthy", 0.30)
-    nir = _confident("healthy", 0.30)
+    rgb = _confident("healthy", 0.25)
+    nir = _confident("healthy", 0.25)
     bio = _confident("bacterial_leaf_blight", 0.98)
     without = DecisionFusion().fuse(rgb, nir)
     with_bio = DecisionFusion().fuse(rgb, nir, bio)

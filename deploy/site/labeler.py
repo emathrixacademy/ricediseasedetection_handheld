@@ -34,19 +34,34 @@ NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,120}\.(jpe?g|png)$", re.I)
 # it can be measured later how often people just accepted the suggestion.
 FIELDS = ["file", "label", "labelled_by", "note", "time", "suggested"]
 
-# (key, stored value, button text): the model's five classes first, then the
+# (key, stored value, button text): the model's classes first, then the
 # rest, so a photo is never forced into a wrong box.
 LABELS = [
     ("1", "healthy", "Healthy"),
-    ("2", "rice_blast", "Rice blast"),
+    ("2", "rice_blast", "Rice blast (leaf)"),
     ("3", "bacterial_leaf_blight", "Bacterial leaf blight"),
-    ("4", "nitrogen_deficiency", "Nitrogen deficiency"),
-    ("5", "other_nutrient_deficiency", "Other nutrient deficiency"),
-    ("6", "brown_spot", "Brown spot"),
-    ("7", "water_deficit", "Water deficit"),
-    ("8", "heat_stress", "Heat stress"),
-    ("9", "other_problem", "Other problem"),
-    ("0", "unclear", "Can't tell / bad photo"),
+    ("4", "bacterial_leaf_streak", "Bacterial leaf streak"),
+    ("5", "brown_spot", "Brown spot"),
+    ("6", "tungro", "Tungro"),
+    ("7", "leaf_scald", "Leaf scald"),
+    ("8", "bacterial_panicle_blight", "Bacterial panicle blight / grain rot"),
+    ("9", "stem_borer", "Stem borer (dead heart / white head)"),
+    ("0", "hispa", "Rice hispa"),
+    ("q", "leaf_folder", "Rice leaf folder"),
+    ("w", "nitrogen_deficiency", "Nitrogen deficiency"),
+    ("e", "other_nutrient_deficiency", "Other nutrient deficiency"),
+    # Not in the model yet (no training photos): labelled now so they can be added.
+    ("r", "neck_blast", "Neck / panicle blast"),
+    ("t", "sheath_blight", "Sheath blight"),
+    ("y", "sheath_rot", "Sheath rot"),
+    ("i", "false_smut", "False smut"),
+    ("o", "rice_bug", "Rice bug / stink bug damage"),
+    ("p", "other_insect", "Other insect damage"),
+    ("a", "water_deficit", "Water deficit"),
+    ("s", "heat_stress", "Heat stress"),
+    ("d", "other_problem", "Other problem"),
+    ("f", "not_rice", "Not rice (weed, grass)"),
+    ("z", "unclear", "Can't tell / bad photo"),
 ]
 VALID = {v for _, v, _ in LABELS}
 _lock = threading.Lock()
@@ -199,7 +214,7 @@ APP = """<h1>Photo labelling</h1>
 <button class="lb" id="clr" style="justify-content:center">Clear this label</button>
 <p class="muted">Saved after every click. <b>Enter</b> accepts the model's suggestion (dashed box)
 &mdash; only if you agree: it is a guess, and a wrong suggestion accepted teaches the model its own
-mistake. Keys: 1&ndash;9 and 0 pick a label, &larr; &rarr; move, U skips to the
+mistake. Keys: the letter or digit on a button picks it, &larr; &rarr; move, U skips to the
 next unlabelled photo. Click the photo to zoom.</p></div></div>
 <script>
 const LABELS=__LABELS__;let files=[],rows={},sug={},i=0;const $=id=>document.getElementById(id);

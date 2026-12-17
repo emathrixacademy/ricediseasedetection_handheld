@@ -2,14 +2,23 @@
   "version": "draft-philrice-1",
   "reviewed": false,
   "reviewed_by": null,
-  "note": "DRAFT for the research team, taken from PhilRice publications (PalayCheck System 2022 Revised Edition; Diseases of the rice plant in the Philippines flash cards; PhilRice news pages). The IRRI Rice Knowledge Bank did not load when collected. Check each line against its source page, have an agronomist review it, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches.",
+  "note": "DRAFT for the research team, taken from PhilRice publications (PalayCheck System 2022 Revised Edition; Diseases of the rice plant in the Philippines flash cards; PhilRice news pages). The IRRI Rice Knowledge Bank did not load when collected. Check each line against its source page, have an agronomist review it, then set reviewed to true and fill reviewed_by. 'screen' lines must stay short: the device screen is 2.4 inches. Dec 2026: classes added for the Philippine model; tungro from the PhilRice flash cards, brown spot and leaf scald from Tsuboi (2012, JICA PRiDe, Uganda); bacterial leaf streak, bacterial panicle blight, stem borer, rice hispa and leaf folder have referral-only advice until a source is added.",
   "min_confidence": 0.5,
   "uncertain": {
     "title": "Uncertain result",
     "actions": [
-      {"screen": "Do not act on this scan alone", "detail": "The scanner is not confident enough to recommend an action for this reading."},
-      {"screen": "Scan 2-3 other leaves", "detail": "Scan other affected leaves of the same plant and of nearby plants."},
-      {"screen": "Ask your agriculturist", "detail": "If the results still disagree, ask the municipal agriculturist or a PhilRice technician to inspect the field."}
+      {
+        "screen": "Do not act on this scan alone",
+        "detail": "The scanner is not confident enough to recommend an action for this reading."
+      },
+      {
+        "screen": "Scan 2-3 other leaves",
+        "detail": "Scan other affected leaves of the same plant and of nearby plants."
+      },
+      {
+        "screen": "Ask your agriculturist",
+        "detail": "If the results still disagree, ask the municipal agriculturist or a PhilRice technician to inspect the field."
+      }
     ],
     "sources": []
   },
@@ -17,62 +26,315 @@
     "healthy": {
       "title": "No problem found",
       "actions": [
-        {"screen": "Use good seed of a known variety", "detail": "Plant high-quality seed of a variety recommended for your area.", "source": "PalayCheck System 2022 Revised Edition, Key Check 1, p.13"},
-        {"screen": "Sync planting after field rest", "detail": "Plant at the same time as nearby farms after a rest period of about 30 days.", "source": "PalayCheck System 2022 Revised Edition, Key Check 3, p.21 and p.50"},
-        {"screen": "Keep 3-5 cm water in the field", "detail": "Keep 3-5 cm of water at each irrigation from early tillering until 1-2 weeks before harvest.", "source": "PalayCheck System 2022 Revised Edition, p.44"},
-        {"screen": "Monitor field regularly", "detail": "Check the field regularly for pests and diseases, and protect beneficial organisms.", "source": "PalayCheck System 2022 Revised Edition, p.50"}
+        {
+          "screen": "Use good seed of a known variety",
+          "detail": "Plant high-quality seed of a variety recommended for your area.",
+          "source": "PalayCheck System 2022 Revised Edition, Key Check 1, p.13"
+        },
+        {
+          "screen": "Sync planting after field rest",
+          "detail": "Plant at the same time as nearby farms after a rest period of about 30 days.",
+          "source": "PalayCheck System 2022 Revised Edition, Key Check 3, p.21 and p.50"
+        },
+        {
+          "screen": "Keep 3-5 cm water in the field",
+          "detail": "Keep 3-5 cm of water at each irrigation from early tillering until 1-2 weeks before harvest.",
+          "source": "PalayCheck System 2022 Revised Edition, p.44"
+        },
+        {
+          "screen": "Monitor field regularly",
+          "detail": "Check the field regularly for pests and diseases, and protect beneficial organisms.",
+          "source": "PalayCheck System 2022 Revised Edition, p.50"
+        }
       ],
-      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
+      "sources": [
+        "PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"
+      ]
     },
     "rice_blast": {
       "title": "Rice blast",
       "actions": [
-        {"screen": "Plant a blast-resistant variety", "detail": "Use a variety resistant to blast."},
-        {"screen": "Avoid too much nitrogen", "detail": "Avoid high nitrogen rates, which favour blast."},
-        {"screen": "Flood the field if possible", "detail": "When symptoms appear, flood the field if you can to reduce severity."},
-        {"screen": "Destroy infected crop residues", "detail": "Destroy infected residues and avoid field work while plants are wet."}
+        {
+          "screen": "Plant a blast-resistant variety",
+          "detail": "Use a variety resistant to blast."
+        },
+        {
+          "screen": "Avoid too much nitrogen",
+          "detail": "Avoid high nitrogen rates, which favour blast."
+        },
+        {
+          "screen": "Flood the field if possible",
+          "detail": "When symptoms appear, flood the field if you can to reduce severity."
+        },
+        {
+          "screen": "Destroy infected crop residues",
+          "detail": "Destroy infected residues and avoid field work while plants are wet."
+        }
       ],
-      "sources": ["PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf"]
+      "sources": [
+        "PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf"
+      ]
     },
     "bacterial_leaf_blight": {
       "title": "Bacterial leaf blight",
       "actions": [
-        {"screen": "Drain, keep soil just saturated", "detail": "Drain the field and keep the soil only saturated to lower humidity."},
-        {"screen": "Cut back or stop nitrogen", "detail": "Apply minimal nitrogen or stop further nitrogen once symptoms appear."},
-        {"screen": "Plow under infected stubble", "detail": "After harvest, plow under infected stubble and let the field dry."},
-        {"screen": "Use clean resistant-variety seed", "detail": "Use clean seed of a resistant variety and remove weeds that host the bacteria."}
+        {
+          "screen": "Drain, keep soil just saturated",
+          "detail": "Drain the field and keep the soil only saturated to lower humidity."
+        },
+        {
+          "screen": "Cut back or stop nitrogen",
+          "detail": "Apply minimal nitrogen or stop further nitrogen once symptoms appear."
+        },
+        {
+          "screen": "Plow under infected stubble",
+          "detail": "After harvest, plow under infected stubble and let the field dry."
+        },
+        {
+          "screen": "Use clean resistant-variety seed",
+          "detail": "Use clean seed of a resistant variety and remove weeds that host the bacteria."
+        }
       ],
-      "sources": ["PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf",
-                  "PhilRice. Farmers learn to contain rice diseases. https://www.philrice.gov.ph/farmers-learn-to-contain-rice-diseases/"]
+      "sources": [
+        "PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf",
+        "PhilRice. Farmers learn to contain rice diseases. https://www.philrice.gov.ph/farmers-learn-to-contain-rice-diseases/"
+      ]
+    },
+    "bacterial_leaf_streak": {
+      "title": "Bacterial leaf streak",
+      "actions": [
+        {
+          "screen": "Confirm with your agriculturist",
+          "detail": "Ask the municipal agriculturist or a PhilRice technician to confirm the problem in the field before acting."
+        },
+        {
+          "screen": "Scan 2-3 other plants",
+          "detail": "Scan other affected plants nearby to see how widespread the problem is."
+        },
+        {
+          "screen": "No sourced advice yet (draft)",
+          "detail": "The research team has not yet added a sourced management recommendation for this condition."
+        }
+      ],
+      "sources": [
+        "No management source collected yet: referral only. Research team to add a PhilRice or IRRI recommendation."
+      ]
+    },
+    "brown_spot": {
+      "title": "Brown spot",
+      "actions": [
+        {
+          "screen": "Improve soil and fertilizer",
+          "detail": "Brown spot is common in poorly drained or nutrient-deficient soil: grow the crop in good soil with adequate fertilizer."
+        },
+        {
+          "screen": "Plant a resistant variety",
+          "detail": "Planting a resistant variety is the most practical control."
+        },
+        {
+          "screen": "Treat seeds before sowing",
+          "detail": "Treat seeds with fungicide or hot water before sowing; the disease is carried by seed."
+        }
+      ],
+      "sources": [
+        "Tsuboi T. (2012). Rice Diseases & Insects. PRiDe Project (JICA, NARO, MAAIF Uganda). Copy in docs/ (not public)."
+      ]
+    },
+    "tungro": {
+      "title": "Tungro",
+      "actions": [
+        {
+          "screen": "Remove infected plants now",
+          "detail": "Remove infected plants as soon as the disease is detected."
+        },
+        {
+          "screen": "Plant a resistant variety",
+          "detail": "Plant a tungro-resistant variety next season."
+        },
+        {
+          "screen": "Plant in sync with neighbours",
+          "detail": "Practice synchronous planting with nearby farms."
+        },
+        {
+          "screen": "Watch for green leafhoppers",
+          "detail": "Monitor the field regularly for green leafhoppers (the carrier) and diseased plants; destroy stubble right after harvest."
+        }
+      ],
+      "sources": [
+        "PhilRice. Diseases of the rice plant in the Philippines (flash cards). https://www.philrice.gov.ph/wp-content/uploads/2023/02/Diseases-of-the-rice-plant-in-the-Philippines-flash-cards.pdf"
+      ]
+    },
+    "leaf_scald": {
+      "title": "Leaf scald",
+      "actions": [
+        {
+          "screen": "Avoid too much nitrogen",
+          "detail": "Avoid excess nitrogen fertilizer."
+        },
+        {
+          "screen": "Time nitrogen topdress right",
+          "detail": "Apply nitrogen top dressing at the right time."
+        }
+      ],
+      "sources": [
+        "Tsuboi T. (2012). Rice Diseases & Insects. PRiDe Project (JICA, NARO, MAAIF Uganda). Copy in docs/ (not public)."
+      ]
+    },
+    "bacterial_panicle_blight": {
+      "title": "Bacterial panicle blight",
+      "actions": [
+        {
+          "screen": "Confirm with your agriculturist",
+          "detail": "Ask the municipal agriculturist or a PhilRice technician to confirm the problem in the field before acting."
+        },
+        {
+          "screen": "Scan 2-3 other plants",
+          "detail": "Scan other affected plants nearby to see how widespread the problem is."
+        },
+        {
+          "screen": "No sourced advice yet (draft)",
+          "detail": "The research team has not yet added a sourced management recommendation for this condition."
+        }
+      ],
+      "sources": [
+        "No management source collected yet: referral only. Research team to add a PhilRice or IRRI recommendation."
+      ]
+    },
+    "stem_borer": {
+      "title": "Stem borer",
+      "actions": [
+        {
+          "screen": "Confirm with your agriculturist",
+          "detail": "Ask the municipal agriculturist or a PhilRice technician to confirm the problem in the field before acting."
+        },
+        {
+          "screen": "Scan 2-3 other plants",
+          "detail": "Scan other affected plants nearby to see how widespread the problem is."
+        },
+        {
+          "screen": "No sourced advice yet (draft)",
+          "detail": "The research team has not yet added a sourced management recommendation for this condition."
+        }
+      ],
+      "sources": [
+        "No management source collected yet: referral only. Research team to add a PhilRice or IRRI recommendation."
+      ]
+    },
+    "hispa": {
+      "title": "Rice hispa",
+      "actions": [
+        {
+          "screen": "Confirm with your agriculturist",
+          "detail": "Ask the municipal agriculturist or a PhilRice technician to confirm the problem in the field before acting."
+        },
+        {
+          "screen": "Scan 2-3 other plants",
+          "detail": "Scan other affected plants nearby to see how widespread the problem is."
+        },
+        {
+          "screen": "No sourced advice yet (draft)",
+          "detail": "The research team has not yet added a sourced management recommendation for this condition."
+        }
+      ],
+      "sources": [
+        "No management source collected yet: referral only. Research team to add a PhilRice or IRRI recommendation."
+      ]
+    },
+    "leaf_folder": {
+      "title": "Rice leaf folder",
+      "actions": [
+        {
+          "screen": "Confirm with your agriculturist",
+          "detail": "Ask the municipal agriculturist or a PhilRice technician to confirm the problem in the field before acting."
+        },
+        {
+          "screen": "Scan 2-3 other plants",
+          "detail": "Scan other affected plants nearby to see how widespread the problem is."
+        },
+        {
+          "screen": "No sourced advice yet (draft)",
+          "detail": "The research team has not yet added a sourced management recommendation for this condition."
+        }
+      ],
+      "sources": [
+        "No management source collected yet: referral only. Research team to add a PhilRice or IRRI recommendation."
+      ]
     },
     "nitrogen_deficiency": {
       "title": "Nitrogen deficiency",
       "actions": [
-        {"screen": "Check leaves with LCC weekly", "detail": "Check the leaves with a Leaf Color Chart every 7 days from 14 DAT (or 21 DAS) until early flowering.", "source": "PalayCheck 2022, pp.35-36"},
-        {"screen": "Add N if 6/10 leaves below LCC 4", "detail": "Apply nitrogen if 6 of 10 leaves read below 4 (transplanted) or below 3 (direct wet-seeded).", "source": "PalayCheck 2022, pp.35-36"},
-        {"screen": "Apply N after 3PM in 2-5cm water", "detail": "Topdress into 2-5 cm of standing water during cooler hours, especially after 3:00 PM, to reduce nitrogen loss.", "source": "PalayCheck 2022, p.41"},
-        {"screen": "Avoid excess N at PI/flowering", "detail": "Too much nitrogen at panicle initiation and flowering raises lodging and pest risk and leaves more unfilled grains.", "source": "PalayCheck 2022, p.35"}
+        {
+          "screen": "Check leaves with LCC weekly",
+          "detail": "Check the leaves with a Leaf Color Chart every 7 days from 14 DAT (or 21 DAS) until early flowering.",
+          "source": "PalayCheck 2022, pp.35-36"
+        },
+        {
+          "screen": "Add N if 6/10 leaves below LCC 4",
+          "detail": "Apply nitrogen if 6 of 10 leaves read below 4 (transplanted) or below 3 (direct wet-seeded).",
+          "source": "PalayCheck 2022, pp.35-36"
+        },
+        {
+          "screen": "Apply N after 3PM in 2-5cm water",
+          "detail": "Topdress into 2-5 cm of standing water during cooler hours, especially after 3:00 PM, to reduce nitrogen loss.",
+          "source": "PalayCheck 2022, p.41"
+        },
+        {
+          "screen": "Avoid excess N at PI/flowering",
+          "detail": "Too much nitrogen at panicle initiation and flowering raises lodging and pest risk and leaves more unfilled grains.",
+          "source": "PalayCheck 2022, p.35"
+        }
       ],
-      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
+      "sources": [
+        "PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"
+      ]
     },
     "water_deficit": {
       "title": "Water deficit",
       "actions": [
-        {"screen": "Check for leaf roll, dry tips", "detail": "Leaf rolling, dry leaf tips, stunting and fewer tillers after soil cracks for over 3 days mean drought stress.", "source": "PalayCheck 2022, p.44"},
-        {"screen": "Irrigate to keep 3-5 cm water", "detail": "Restore a 3-5 cm water level at each irrigation.", "source": "PalayCheck 2022, p.44"},
-        {"screen": "Keep 5-7 cm water at flowering", "detail": "Keep 5-7 cm of water in the field during flowering.", "source": "PalayCheck 2022, p.44"},
-        {"screen": "If water is short, use AWD", "detail": "When water is scarce, use controlled irrigation with Alternate Wetting and Drying and an observation well.", "source": "PalayCheck 2022, p.45"}
+        {
+          "screen": "Check for leaf roll, dry tips",
+          "detail": "Leaf rolling, dry leaf tips, stunting and fewer tillers after soil cracks for over 3 days mean drought stress.",
+          "source": "PalayCheck 2022, p.44"
+        },
+        {
+          "screen": "Irrigate to keep 3-5 cm water",
+          "detail": "Restore a 3-5 cm water level at each irrigation.",
+          "source": "PalayCheck 2022, p.44"
+        },
+        {
+          "screen": "Keep 5-7 cm water at flowering",
+          "detail": "Keep 5-7 cm of water in the field during flowering.",
+          "source": "PalayCheck 2022, p.44"
+        },
+        {
+          "screen": "If water is short, use AWD",
+          "detail": "When water is scarce, use controlled irrigation with Alternate Wetting and Drying and an observation well.",
+          "source": "PalayCheck 2022, p.45"
+        }
       ],
-      "sources": ["PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"]
+      "sources": [
+        "PhilRice (2022). PalayCheck System, 2022 Revised Edition. https://www.philrice.gov.ph/wp-content/uploads/2023/02/PalayCheck-System-2022-Revised-Edition.pdf"
+      ]
     },
     "heat_stress": {
       "title": "Heat stress",
       "actions": [
-        {"screen": "Test heat-tolerant varieties", "detail": "Test how heat-tolerant rice varieties perform on your own farm."},
-        {"screen": "Use NSIC Rc 600/602 in hot areas", "detail": "In high-temperature areas, plant NSIC Rc 600 or NSIC Rc 602."},
-        {"screen": "Ask PhilRice for Rc 600/602 seed", "detail": "Contact PhilRice to get NSIC Rc 600 or 602 seed for testing."}
+        {
+          "screen": "Test heat-tolerant varieties",
+          "detail": "Test how heat-tolerant rice varieties perform on your own farm."
+        },
+        {
+          "screen": "Use NSIC Rc 600/602 in hot areas",
+          "detail": "In high-temperature areas, plant NSIC Rc 600 or NSIC Rc 602."
+        },
+        {
+          "screen": "Ask PhilRice for Rc 600/602 seed",
+          "detail": "Contact PhilRice to get NSIC Rc 600 or 602 seed for testing."
+        }
       ],
-      "sources": ["PhilRice. DA-PhilRice urges farmers to test heat-tolerant rice varieties. https://www.philrice.gov.ph/da-philrice-urges-farmers-to-test-heat-tolerant-rice-varieties/"]
+      "sources": [
+        "PhilRice. DA-PhilRice urges farmers to test heat-tolerant rice varieties. https://www.philrice.gov.ph/da-philrice-urges-farmers-to-test-heat-tolerant-rice-varieties/"
+      ]
     }
   }
 }

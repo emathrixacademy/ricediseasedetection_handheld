@@ -324,7 +324,9 @@ def advice_page() -> str:
     status = ('<p class="box">Reviewed by ' + html.escape(str(data.get("reviewed_by") or "")) +
               '</p>') if data.get("reviewed") else (
         '<p class="note"><b>Draft.</b> Taken from PhilRice publications (PalayCheck System 2022, '
-        'Diseases of the rice plant in the Philippines flash cards, PhilRice news pages), for the '
+        'Diseases of the rice plant in the Philippines flash cards, PhilRice news pages) and, for '
+        'brown spot and leaf scald, a JICA rice disease guide (Tsuboi 2012); conditions without a '
+        'collected source only refer to the agriculturist. For the '
         'research team to check against each source and have reviewed by an agronomist. '
         '</p>')
 
@@ -335,7 +337,7 @@ def advice_page() -> str:
                if e.get("sources") else "")
         return f"<h2>{html.escape(heading)}</h2><ol>{items}</ol>{src}"
 
-    body = "".join(entry(labels.get(c, c), e) for c, e in data["classes"].items())
+    body = "".join(entry(e.get("title") or labels.get(c, c), e) for c, e in data["classes"].items())
     pct = round(float(data.get("min_confidence", 0.6)) * 100)
     body += entry(f"Uncertain result (confidence below {pct}%)", data["uncertain"])
     return page("Rice Scanner Recommendations", f"""<p><a href="/">&larr; Project page</a></p>

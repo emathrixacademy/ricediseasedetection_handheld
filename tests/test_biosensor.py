@@ -102,11 +102,11 @@ def test_alphabetical_model_outputs_are_remapped():
 
 
 def test_unknown_model_classes_are_dropped_not_respread():
-    names = ["brown_spot", "healthy", "rice_blast"]
+    names = ["downy_mildew", "healthy", "rice_blast"]   # downy_mildew: not a scanner class
     probs = probs_in_config_order([0.0, 1.0, 2.0], names)
     assert set(probs) == set(CLASSES)
     assert probs["heat_stress"] == 0.0
-    # brown_spot's share is not handed to the scanner classes.
+    # downy_mildew's share is not handed to the scanner classes.
     e = np.exp([0.0, 1.0, 2.0])
     assert sum(probs.values()) == pytest.approx((e[1] + e[2]) / e.sum())
 

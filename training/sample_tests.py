@@ -56,12 +56,21 @@ from utils.split_dataset import assign_groups  # noqa: E402
 # "other_nutrient_deficiency" is not a scanner class: phosphorus- and potassium-deficient
 # photos from the nitrogen experiment, trained so the model must learn the nitrogen
 # symptom, not the photo setting. The scanner ignores this output (as missing probability).
-CLASSES = ["bacterial_leaf_blight", "healthy", "nitrogen_deficiency",
-           "other_nutrient_deficiency", "rice_blast"]
+# Philippine-relevant conditions the camera can see and public photos exist for
+# (docs/RETRAINING.md, "Classes"). Alphabetical = the model's output order.
+CLASSES = sorted(["bacterial_leaf_blight", "bacterial_leaf_streak", "bacterial_panicle_blight",
+                  "brown_spot", "healthy", "hispa", "leaf_folder", "leaf_scald",
+                  "nitrogen_deficiency", "other_nutrient_deficiency", "rice_blast",
+                  "stem_borer", "tungro"])
 LABELS = {"healthy": "Healthy", "rice_blast": "Rice blast",
           "nitrogen_deficiency": "Nitrogen deficiency",
           "other_nutrient_deficiency": "Other nutrient deficiency (P or K)",
-          "bacterial_leaf_blight": "Bacterial leaf blight"}
+          "bacterial_leaf_blight": "Bacterial leaf blight",
+          "bacterial_leaf_streak": "Bacterial leaf streak",
+          "bacterial_panicle_blight": "Bacterial panicle blight (grain rot)",
+          "brown_spot": "Brown spot", "tungro": "Tungro", "leaf_scald": "Leaf scald",
+          "stem_borer": "Stem borer (dead heart)", "hispa": "Rice hispa",
+          "leaf_folder": "Rice leaf folder"}
 PUBLIC = os.path.join(HERE, "dataset", "public")
 # Each source: <PUBLIC>/<key>/images/<class>/*.jpg, extracted from the parquet files.
 SOURCES = {
@@ -70,7 +79,12 @@ SOURCES = {
         "place": "Tamil Nadu, India",
         "note": "Smartphone photos of paddy in the field, 480 x 640.",
         "classes_used": {"normal": "healthy", "blast": "rice_blast",
-                         "bacterial_leaf_blight": "bacterial_leaf_blight"},
+                         "bacterial_leaf_blight": "bacterial_leaf_blight",
+                         "bacterial_leaf_streak": "bacterial_leaf_streak",
+                         "bacterial_panicle_blight": "bacterial_panicle_blight",
+                         "brown_spot": "brown_spot", "tungro": "tungro",
+                         "dead_heart": "stem_borer", "hispa": "hispa"},
+        # not used: downy_mildew (rare in the Philippines)
         "citation": "Petchiammal A, Briskline Kiruba S, Murugan D, Pandarasamy Arjunan (2022). "
                     "Paddy Doctor: A Visual Image Dataset for Automated Paddy Disease "
                     "Classification and Benchmarking. IEEE Dataport, 18 Nov 2022. "
@@ -83,7 +97,8 @@ SOURCES = {
         "name": "Rice Leaf Disease Image Samples (Sethy)",
         "place": "Odisha, India",
         "note": "Field photos of single leaves, 300 x 300.",
-        "classes_used": {"Bacterialblight": "bacterial_leaf_blight", "Blast": "rice_blast"},
+        "classes_used": {"Bacterialblight": "bacterial_leaf_blight", "Blast": "rice_blast",
+                         "Brownspot": "brown_spot", "Tungro": "tungro"},
         "citation": "Sethy PK, Barpanda NK, Rath AK, Behera SK (2020). Deep feature based rice "
                     "leaf disease identification using support vector machine. Computers and "
                     "Electronics in Agriculture 175:105527. Data: Mendeley Data, "
@@ -95,7 +110,11 @@ SOURCES = {
         "name": "Rice Leaf Disease and Pest Dataset",
         "place": "Bangladesh",
         "note": "Field photos, mostly square, up to 3472 px.",
-        "classes_used": {"Healthy": "healthy", "Rice Blast": "rice_blast"},
+        "classes_used": {"Healthy": "healthy", "Rice Blast": "rice_blast",
+                         "Leaf Scald": "leaf_scald", "Rice Leaffolder": "leaf_folder",
+                         "Rice Tungro": "tungro"},
+        # not used: "Rice Stripes" (rice stripe virus, East Asia, not the Philippines),
+        # "Insect" (no single insect), "Rice" (16 unexplained photos)
         "citation": "Hasan A, Layes TA, Afridi AS, Rifat SH, Nur FN, Moon NN (2025). A "
                     "comprehensive dataset of rice leaf images for disease detection using "
                     "machine learning. Data in Brief 111977. Data: Mendeley Data, "

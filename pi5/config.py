@@ -2,11 +2,23 @@
 
 import os
 
-# Disease classification labels (indices 0-5)
+# Conditions the scanner can report. The RGB model's outputs are matched to these
+# by name (pi5/ai/model_loader.probs_in_config_order), so the order here is the
+# display order, not the model's. Chosen for the Philippines (docs/RETRAINING.md,
+# "Classes"): common there, visible to the camera, with public training photos.
+# water_deficit / heat_stress come from the NIR and biosensor side, not the RGB model.
 CLASSES = [
     "healthy",
     "rice_blast",
     "bacterial_leaf_blight",
+    "bacterial_leaf_streak",
+    "brown_spot",
+    "tungro",
+    "leaf_scald",
+    "bacterial_panicle_blight",
+    "stem_borer",
+    "hispa",
+    "leaf_folder",
     "nitrogen_deficiency",
     "water_deficit",
     "heat_stress",
