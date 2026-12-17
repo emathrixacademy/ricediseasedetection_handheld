@@ -1,3 +1,31 @@
+# Deploying to the handheld
+
+With the Pi switched on and on the same WiFi as this PC, from the repository folder
+(Git Bash):
+
+```
+bash scripts/pi_deploy.sh            # code + models + self-check + restart
+bash scripts/pi_deploy.sh --esp32    # ...and reflash the ESP32 (pio run -d esp32 -e esp32dev first)
+```
+
+It finds the Pi even if its address changed, pulls the code on the Pi (or sends a git
+bundle if the Pi has no internet), installs packages only if `requirements.txt`
+changed, copies the models (old ones kept in `pi5/models/previous/`), runs
+`scripts/pi_selfcheck.py` on the Pi, records the Pi's HailoRT version in
+`runs/pi_hailort.txt`, and restarts the scanner. A failed self-check restarts the
+scanner without the change and says why.
+
+Hailo-8 HEF for the current model (needs about 4 GB free for WSL; restart the PC first
+if WSL reports "insufficient system resources"):
+
+```
+wsl -d Ubuntu -- bash scripts/hailo_compile.sh --make-calib training/dataset/public/_cache512 --calib-count 64 --opt-level 1
+bash scripts/pi_deploy.sh
+```
+
+The compiler writes a HEF only if its 8-bit answers agree with the float model on at
+least 90 % of the calibration images; otherwise the scanner keeps the CPU model.
+
 # Retraining and calibration runbook
 
 Everything below is ready in the repository. Each step needs only its data.
