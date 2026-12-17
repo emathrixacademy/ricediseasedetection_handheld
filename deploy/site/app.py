@@ -516,6 +516,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, labeler.labels_csv_bytes(), "text/csv; charset=utf-8",
                               dict(self.PRIVATE, **{"Content-Disposition":
                                                     'attachment; filename="farm_labels.csv"'}))
+        if path == "/label/updates":
+            return self._label_page(labeler.updates_body())
+        if path.startswith("/label/updates/"):
+            name = urllib.parse.unquote(path[len("/label/updates/"):])
+            if any(u["name"] == name for u in labeler.updates()):   # listed files only
+                return self._send(200, (labeler.UPDATES / name).read_bytes(), "application/zip",
+                                  dict(self.PRIVATE, **{"Content-Disposition":
+                                                        f'attachment; filename="{name}"'}))
         if path.startswith("/label/photo/"):
             name = urllib.parse.unquote(path[len("/label/photo/"):])
             if name in labeler.photos():            # only listed photos, never a path
@@ -527,7 +535,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urllib.parse.urlparse(self.path).path.rstrip("/")
         n = int(self.headers.get("Content-Length") or 0)
-        if not labeler.enabled() or not path.startswith("/label") or n > 20_000_000:
+        limit = 200_000_000 if path == "/label/updates/upload" else 20_000_000
+        if not labeler.enabled() or not path.startswith("/label") or n > limit:
             return self._send(404, "not found", "text/plain")
         body = self.rfile.read(n)
         if path == "/label/login":
@@ -547,6 +556,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 return self._send(200, labeler.save_photo(name, body), "text/plain")
             except ValueError as exc:
+                return self._send(400, str(exc), "text/plain")
+        if path == "/label/updates/upload":          # make_update.py --upload, or the page
+            if not (labeler.password_ok(self.headers.get("X-Label-Password", ""))
+                    or labeler.signed_in(self.headers.get("Cookie", ""))):
+                time.sleep(1.5)
+                return self._send(401, "wrong password", "text/plain")
+            name = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("name", [""])[0]
+            try:
+                return self._send(200, f"stored {labeler.save_update(name, body)}", "text/plain")
+            except (ValueError, OSError) as exc:
                 return self._send(400, str(exc), "text/plain")
         if path == "/label/suggestions":             # scripts/suggest_labels.py
             if not labeler.password_ok(self.headers.get("X-Label-Password", "")):

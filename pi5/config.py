@@ -219,6 +219,8 @@ CAPTURE_RESOLUTION = (640, 480)      # native capture size
 IMAGE_DIR = "pi5/data/images"
 # Every scan, one JSON line: the scanner's own training record (pi5/main.py).
 SCAN_LOG = os.getenv("SCAN_LOG", "pi5/data/scans.jsonl")
+# Field update page (pi5/updater.py, its own service); shown on the STATUS screen.
+UPDATER_PORT = int(os.getenv("UPDATER_PORT", "8090"))
 
 # Late-fusion scalar weights (dict form provided above as FUSION_WEIGHTS)
 FUSION_WEIGHT_RGB = FUSION_WEIGHTS["rgb"]

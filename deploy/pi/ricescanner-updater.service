@@ -1,0 +1,16 @@
+# Field update page (pi5/updater.py): the phone uploads a signed update file here.
+# Installed by scripts/pi_setup_remote.sh; @USER@ and @REPO@ are filled in there.
+[Unit]
+Description=Rice scanner field update page (port 8090)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=@REPO@/venv/bin/python -m pi5.updater
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

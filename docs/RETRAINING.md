@@ -26,6 +26,35 @@ bash scripts/pi_deploy.sh
 The compiler writes a HEF only if its 8-bit answers agree with the float model on at
 least 90 % of the calibration images; otherwise the scanner keeps the CPU model.
 
+## Field updates over a phone hotspot (no PC at the farm)
+
+One-time set-up, with the Pi on the same WiFi as the PC (chooses the hotspot name and
+password and the update page password):
+
+```
+HOTSPOT_SSID="..." HOTSPOT_PSK="..." UPDATER_PASSWORD="..." bash scripts/pi_deploy.sh
+```
+
+This copies the update key (`~/.ricescanner/update.key` on the PC) to the Pi, saves the
+hotspot as a preferred WiFi network, and starts the update page (port 8090).
+
+Each update:
+
+1. **PC:** commit the change, then `python scripts/make_update.py` (Pi code + models + ESP32
+   firmware), or `--only pi` / `--only esp32`. It builds and signs
+   `runs/updates/ricescanner-update-<commit>.zip`.
+2. **Website:** Team sign-in → *Scanner updates* → choose the file → Upload
+   (or `LABEL_PASSWORD=... python scripts/make_update.py --upload`).
+3. **Phone, at the farm:** download the file from the same page; turn on the hotspot; switch
+   the scanner on; press MENU until STATUS, which shows **UPDATE PAGE** (e.g. `10.42.0.23:8090`).
+4. Open `http://<that address>` on the phone, sign in, choose the file, **Install**.
+
+The Pi checks the signature and every file, stops the scanner, switches code, installs the
+models, flashes the ESP32 through its USB cable if the firmware changed, runs the
+self-check, and starts the scanner. If any step fails it puts back the previous code,
+models and ESP32 image. A file not signed with the team's key is refused before anything
+changes, so the update key must stay private (never in the repository or the website).
+
 # Retraining and calibration runbook
 
 Everything below is ready in the repository. Each step needs only its data.

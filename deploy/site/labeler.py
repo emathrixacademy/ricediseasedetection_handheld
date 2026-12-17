@@ -27,7 +27,10 @@ USERNAME = os.environ.get("LABEL_USER", "")
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 PHOTOS = DATA_DIR / "farm_photos"
 LABELS_CSV = DATA_DIR / "farm_labels.csv"
-SUGGEST = DATA_DIR / "farm_suggestions.json"   # the model's guesses (scripts/suggest_labels.py)
+SUGGEST = DATA_DIR / "farm_suggestions.json"
+UPDATES = DATA_DIR / "updates"                 # signed scanner update files (scripts/make_update.py)
+UPDATE_NAME = re.compile(r"^ricescanner-update-[0-9a-f]{7}(-pi|-esp32)?\.zip$")
+KEEP_UPDATES = 5   # the model's guesses (scripts/suggest_labels.py)
 COOKIE = "rs_label"
 NAME_OK = re.compile(r"^[A-Za-z0-9_.-]{1,120}\.(jpe?g|png)$", re.I)
 # "suggested": what the model proposed when the person labelled the photo, so
@@ -169,6 +172,71 @@ def state() -> str:
     return json.dumps({"files": photos(), "rows": rows, "suggest": read_suggestions()})
 
 
+def updates() -> list[dict]:
+    """The update files on the volume, newest first."""
+    if not UPDATES.is_dir():
+        return []
+    files = [p for p in UPDATES.iterdir() if UPDATE_NAME.match(p.name)]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [{"name": p.name, "mb": round(p.stat().st_size / 1e6, 1),
+             "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))}
+            for p in files]
+
+
+def save_update(name: str, data: bytes) -> str:
+    if not UPDATE_NAME.match(name):
+        raise ValueError("bad update file name")
+    if data[:4] != b"PK\x03\x04":
+        raise ValueError("not a zip file")
+    UPDATES.mkdir(parents=True, exist_ok=True)
+    tmp = UPDATES / (name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, UPDATES / name)
+    for old in updates()[KEEP_UPDATES:]:         # keep the newest few
+        (UPDATES / old["name"]).unlink(missing_ok=True)
+    return name
+
+
+UPLOAD_JS = """<script>
+const uf=document.getElementById('uf'),ub=document.getElementById('ub'),us=document.getElementById('us');
+uf.onchange=()=>{ub.disabled=!uf.files.length};
+ub.onclick=()=>{const f=uf.files[0];ub.disabled=true;const x=new XMLHttpRequest();
+ x.open('POST','/label/updates/upload?name='+encodeURIComponent(f.name));
+ x.upload.onprogress=e=>{if(e.lengthComputable)us.textContent='Uploading '+Math.round(100*e.loaded/e.total)+'%'};
+ x.onload=()=>{us.textContent=x.status===200?'Stored. Reloading...':'Not stored: '+x.responseText;
+  if(x.status===200)setTimeout(()=>location.reload(),800);else ub.disabled=false};
+ x.onerror=()=>{us.textContent='Upload failed';ub.disabled=false};x.send(f)};
+</script>"""
+
+
+def updates_body() -> str:
+    rows = "".join(
+        f'<li><a href="/label/updates/{html.escape(u["name"])}" download><b>{html.escape(u["name"])}</b></a>'
+        f' <span class="muted">{u["mb"]} MB &middot; {u["time"]}</span></li>' for u in updates())
+    return f"""<h1>Scanner updates</h1>
+<p class="muted"><a href="/label">&larr; Photo labelling</a></p>
+<p>Newest first. <b>-pi</b>: Raspberry Pi code and models only; <b>-esp32</b>: ESP32 firmware
+only; no suffix: both.</p>
+{f"<ol>{rows}</ol>" if rows else "<p>No update files yet.</p>"}
+<h2>Add an update file</h2>
+<p class="muted">Make it on the team's PC with <code>python scripts/make_update.py</code> (it is signed
+there; the scanner refuses unsigned files), then choose it here.</p>
+<input type="file" id="uf" accept=".zip"><button class="lb" id="ub" disabled>Upload</button>
+<p id="us" class="muted"></p>
+""" + UPLOAD_JS + """
+<h2>How to install at the farm</h2>
+<ol><li>On the phone, download the newest file above (keep the phone's internet on for this).</li>
+<li>Turn on the phone's hotspot (the scanner's hotspot name and password); switch the scanner on and
+wait until it is connected.</li>
+<li>On the scanner press <b>MENU</b> until the <b>STATUS</b> screen: it shows the update address,
+for example <b>http://10.42.0.23:8090</b>.</li>
+<li>Open that address on the phone, sign in with the update password, choose the downloaded file and
+press <b>Install</b>. Keep the scanner on until the page says <b>DONE</b> (about 1&ndash;3 minutes;
+longer when the ESP32 is updated).</li></ol>
+<p class="muted">Every file is signed on the team's PC; the scanner refuses any file that was not.
+If anything fails, the scanner goes back to the version it had.</p>"""
+
+
 def labels_csv_bytes() -> bytes:
     return LABELS_CSV.read_bytes() if LABELS_CSV.is_file() else (",".join(FIELDS) + "\n").encode()
 
@@ -204,6 +272,7 @@ background:var(--bg);color:var(--ink);font:inherit;text-align:left;cursor:pointe
 
 APP = """<h1>Photo labelling</h1>
 <p class="muted"><span id="count">Loading...</span> &middot; <a href="/label/labels.csv">Download the labels (CSV)</a>
+&middot; <a href="/label/updates">Scanner updates</a>
 &middot; <a href="#" id="out">Sign out</a></p><div class="bar"><i id="prog"></i></div>
 <div class="lab"><div class="photo"><img id="img" alt="farm photo"></div><div class="side">
 <input id="who" placeholder="Your name (who is labelling)"><div id="name" class="muted"></div>

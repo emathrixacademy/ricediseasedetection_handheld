@@ -5,6 +5,9 @@
 #   bash scripts/pi_deploy.sh --esp32          # ...and also reflash the ESP32 through the Pi
 #   PI=rice@192.168.x.x bash scripts/pi_deploy.sh
 #
+# Field updates over a phone hotspot (set once; later runs keep them unless given again):
+#   HOTSPOT_SSID=... HOTSPOT_PSK=... UPDATER_PASSWORD=... bash scripts/pi_deploy.sh
+#
 # Steps (stops at the first failure and says which):
 #   1. find the Pi (PI, else the last known address, else scan this PC's subnet)
 #   2. code: git pull on the Pi; if the Pi has no internet, a git bundle is sent
@@ -91,6 +94,14 @@ ssh "${SSH_OPTS[@]}" "$PI" "cd ~/$REPO/pi5/models && mkdir -p previous && (cp -p
 [ -f pi5/models/rgb_model.hef ] || ssh "${SSH_OPTS[@]}" "$PI" "rm -f ~/$REPO/pi5/models/rgb_model.hef ~/$REPO/pi5/models/rgb_model.hailo.json"
 scp -q "${SSH_OPTS[@]}" "${files[@]}" "$PI:$REPO/pi5/models/"
 echo "sent: ${files[*]}"
+
+# ---------------------------------------------------------------- 4b. field updates
+say "4b/7 field update page (hotspot)"
+python -c "import sys; sys.path.insert(0, 'scripts'); import make_update; make_update.ensure_key()"
+ssh "${SSH_OPTS[@]}" "$PI" "mkdir -p ~/.config/ricescanner && chmod 700 ~/.config/ricescanner"
+scp -q "${SSH_OPTS[@]}" "$HOME/.ricescanner/update.key" "$PI:.config/ricescanner/update.key"
+ssh "${SSH_OPTS[@]}" "$PI" "chmod 600 ~/.config/ricescanner/update.key"
+ssh "${SSH_OPTS[@]}" "$PI" "cd ~/$REPO && HOTSPOT_SSID=$(printf %q "${HOTSPOT_SSID:-}") HOTSPOT_PSK=$(printf %q "${HOTSPOT_PSK:-}") UPDATER_PASSWORD=$(printf %q "${UPDATER_PASSWORD:-}") bash scripts/pi_setup_remote.sh"   || echo "NOTE: field update set-up did not finish (see above); the scanner itself is not affected"
 
 # ---------------------------------------------------------------- 5. checks on the Pi
 say "5/7 checks on the Pi"

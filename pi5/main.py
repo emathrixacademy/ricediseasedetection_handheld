@@ -74,6 +74,24 @@ except Exception as exc:  # pragma: no cover
 BTN_SCAN, BTN_MODE, BTN_MENU = 1, 2, 3
 
 
+def update_address():
+    """``<ip>:<port>`` of the field update page, or "no network".
+
+    The address on the phone's hotspot comes from the hotspot's DHCP, so it is
+    read when the STATUS screen is shown, not fixed.
+    """
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("10.255.255.255", 1))      # no packet is sent
+            ip = sock.getsockname()[0]
+    except OSError:
+        return "no network"
+    if ip.startswith("127.") or ip == "0.0.0.0":
+        return "no network"
+    return f"{ip}:{config.UPDATER_PORT}"
+
+
 class RiceScanner:
     """Top-level device controller."""
 
@@ -470,11 +488,13 @@ class RiceScanner:
             return
         self.poll_battery(force=True)
         mode = " + ".join(config.ANALYTES[a]["label"] for a in self.analytes)
+        calibrated = bool(self.bio_clf and self.bio_clf.calibrated)
         self.lcd.show_status({
             "battery": f"{self.battery_v:.2f} V" if self.battery_v else "unknown",
-            "biosensor": mode,
-            "calibrated": "yes" if self.bio_clf and self.bio_clf.calibrated else "no",
+            "biosensor": mode + ("" if calibrated else " (not calibrated)"),
             "subsystems": "all OK" if not self.degraded else f"{len(self.degraded)} degraded",
+            # Where the phone opens the field update page (pi5/updater.py).
+            "update page": update_address(),
         })
 
     # -- live camera preview -------------------------------------------------
