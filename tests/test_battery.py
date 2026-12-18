@@ -37,3 +37,47 @@ def test_above_full_resting_voltage_means_charging():
     b = BatteryTrend(3)
     b.add(12.75)
     assert b.charging()
+
+
+def test_scan_without_a_leaf_is_refused(monkeypatch, tmp_path):
+    """A frame that is mostly not plant gets NO LEAF IN VIEW, no diagnosis, no sweep."""
+    import numpy as np
+    from pi5 import config
+    from pi5.main import RiceScanner
+
+    class Cam:
+        mock = False
+
+        def __init__(self, img):
+            self.img = img
+
+        def capture(self):
+            return self.img
+
+        def save(self, path, frame=None):
+            pass
+
+    class LCD:
+        def __init__(self):
+            self.calls = []
+
+        def show_status(self, f):
+            self.calls.append(("status", f))
+
+        def show_warning(self, t, m):
+            self.calls.append(("warning", t))
+
+    desk = np.full((240, 320, 3), 200, np.uint8)          # grey desk
+    s = RiceScanner.__new__(RiceScanner)
+    s.rgb_cam, s.nir_cam, s.uart, s.lcd = Cam(desk), None, None, LCD()
+    s.mode_index, s.battery_v, s.screen, s.last_result = 0, None, "status", None
+    s.poll_battery = lambda force=False: None
+    s._measure_biosensor = lambda: (_ for _ in ()).throw(AssertionError("no sweep expected"))
+    monkeypatch.setattr(config, "IMAGE_DIR", str(tmp_path))
+    r = s.run_scan()
+    assert r["no_leaf"] and ("warning", "NO LEAF IN VIEW") in s.lcd.calls
+    assert s.last_result is None
+
+    leaf = np.zeros((240, 320, 3), np.uint8)
+    leaf[...] = (60, 150, 50)                              # green leaf filling the frame
+    assert s.leaf_cover(leaf) > config.LEAF_MIN_COVER

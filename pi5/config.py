@@ -60,6 +60,13 @@ NIR_MODEL_CANDIDATES = [os.path.join(MODEL_DIR, f) for f in
 RGB_MODEL_PATH = os.getenv("RGB_MODEL_PATH")
 NIR_MODEL_PATH = os.getenv("NIR_MODEL_PATH")
 HAILO_HEF_PATH = os.path.join(MODEL_DIR, "rgb_model.hef")  # hailo_inference demo
+# Leaf check before any diagnosis: the share of the RGB frame that is plant
+# (green, yellow or brown tissue; pi5/ai/leaf_features.py). The models answer
+# with high confidence even for a workbench (Dec 2026: a desk scan came out
+# "rice blast 99.9 %"), so a frame with too little plant is refused. Farm
+# photos: at least 0.84 (1st percentile of 505); the desk scan: 0.31.
+LEAF_MIN_COVER = float(os.getenv("LEAF_MIN_COVER", "0.40"))
+
 # Test-time averaging of the RGB model (pi5/ai/rgb_classifier.predict_many):
 # frames of the same leaf per scan, each also seen mirrored.
 RGB_TTA_FRAMES = int(os.getenv("RGB_TTA_FRAMES", "3"))

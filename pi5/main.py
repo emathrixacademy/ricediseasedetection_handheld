@@ -282,6 +282,29 @@ class RiceScanner:
         except Exception as exc:
             print(f"[main] image save failed: {exc}")
 
+        # 1b. Leaf check: no diagnosis (and no 20 s sweep) without a leaf in view.
+        cover = self.leaf_cover(rgb_img)
+        if cover is not None and cover < config.LEAF_MIN_COVER:
+            print(f"[main] no leaf in view (plant {cover:.0%} of the frame, "
+                  f"need {config.LEAF_MIN_COVER:.0%}); scan not diagnosed")
+            if self.lcd:
+                self.lcd.show_warning(
+                    "NO LEAF IN VIEW",
+                    "Hold a rice leaf close so it fills the screen, then press SCAN.")
+            if self.uart:
+                try:
+                    self.uart.set_led("ON")
+                except Exception:
+                    pass
+            result.update({"no_leaf": True, "plant_cover": round(cover, 3),
+                           "rgb_path": rgb_path if self.rgb_cam else None,
+                           "nir_path": nir_path if self.nir_cam else None,
+                           "battery_v": self.battery_v,
+                           "fused": {"final_diagnosis": "no_leaf", "final_confidence": 0.0}})
+            self._log_to_file(result, ts)
+            self.screen = "status"
+            return result
+
         # 2. Biosensor sweeps on the ESP32 (one per selected analyte).
         readings = self._measure_biosensor()
 
@@ -316,6 +339,8 @@ class RiceScanner:
                     if self.bio_clf and r.get("features") else None)
             if conc:
                 r["concentration_um"], r["concentration_text"] = round(conc[0], 3), conc[1]
+        if cover is not None:
+            result["plant_cover"] = round(cover, 3)
         valid = {r["analyte"]: r["features"] for r in readings if r.get("features")}
         bio_res = self.bio_clf.predict(valid) if self.bio_clf else None
 
@@ -400,6 +425,14 @@ class RiceScanner:
 
         return result
 
+    def leaf_cover(self, rgb_img):
+        """Share of the frame that is plant, or None when it cannot be judged
+        (no frame, or a simulated camera)."""
+        if rgb_img is None or not self.rgb_cam or getattr(self.rgb_cam, "mock", True):
+            return None
+        from pi5.ai.leaf_features import leaf_features
+        return float(leaf_features(rgb_img)[0])
+
     def _log_to_file(self, result, ts):
         """Append the scan to config.SCAN_LOG (one JSON object per line).
 
@@ -414,7 +447,8 @@ class RiceScanner:
                "ndvi": result.get("ndvi"), "rgb": result.get("rgb"), "nir": result.get("nir"),
                "biosensor": result.get("biosensor"),
                "fused": result.get("fused"), "mock": result.get("mock"),
-               "degraded": result.get("degraded"), "battery_v": result.get("battery_v")}
+               "degraded": result.get("degraded"), "battery_v": result.get("battery_v"),
+               "plant_cover": result.get("plant_cover"), "no_leaf": result.get("no_leaf", False)}
         try:
             os.makedirs(os.path.dirname(config.SCAN_LOG) or ".", exist_ok=True)
             with open(config.SCAN_LOG, "a", encoding="utf-8") as f:
