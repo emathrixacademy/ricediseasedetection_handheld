@@ -20,7 +20,7 @@ if [ -n "${HOTSPOT_SSID:-}" ]; then
   sudo -n nmcli connection delete ricescanner-hotspot >/dev/null 2>&1 || true
   sudo -n nmcli connection add type wifi ifname wlan0 con-name ricescanner-hotspot ssid "$HOTSPOT_SSID" \
       wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$HOTSPOT_PSK" \
-      connection.autoconnect yes connection.autoconnect-priority 100 >/dev/null
+      802-11-wireless.hidden yes connection.autoconnect yes connection.autoconnect-priority 100 >/dev/null
   echo "hotspot saved: $HOTSPOT_SSID (joined automatically when in range)"
 fi
 
