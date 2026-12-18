@@ -80,4 +80,11 @@ def test_scan_without_a_leaf_is_refused(monkeypatch, tmp_path):
 
     leaf = np.zeros((240, 320, 3), np.uint8)
     leaf[...] = (60, 150, 50)                              # green leaf filling the frame
-    assert s.leaf_cover(leaf) > config.LEAF_MIN_COVER
+    cover, green = s.leaf_cover(leaf)
+    assert cover > config.LEAF_MIN_COVER and green > config.LEAF_MIN_GREEN
+
+    mat = np.zeros((240, 320, 3), np.uint8)
+    mat[...] = (20, 120, 90)                               # green cutting mat (hue ~160)
+    assert s.leaf_cover(mat)[1] < config.LEAF_MIN_GREEN
+    s.rgb_cam = Cam(mat)
+    assert s.run_scan()["no_leaf"]

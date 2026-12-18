@@ -151,6 +151,7 @@ CACHE = os.path.join(PUBLIC, "_cache512")
 # photos are pre-shrunk into CACHE, so loading in the main process is cheap.
 WORKERS = int(os.environ.get("SAMPLE_TESTS_WORKERS", "0"))
 SAMPLE_COUNT = 12
+BACKBONE = "mobilenet_v3_small"      # --backbone; mobilenet_v2 for the Hailo-8
 # Recorded with every run (shown on the website's Model details page). Keep in step with
 # train() below and train_rgb.build_transforms().
 TRAINING = {
@@ -297,7 +298,7 @@ def train(items, epochs, seed, out_path):
     tr = torch.utils.data.DataLoader(Photos(items["train"], tr_tf), batch_size=32, shuffle=True,
                                      num_workers=WORKERS, persistent_workers=WORKERS > 0)
     va = torch.utils.data.DataLoader(Photos(items["val"], va_tf), batch_size=64, num_workers=WORKERS)
-    model = build_model("mobilenet_v3_small", len(CLASSES), 3)
+    model = build_model(BACKBONE, len(CLASSES), 3)
     counts = np.bincount([it[1] for it in items["train"]], minlength=len(CLASSES))
     weights = torch.tensor(counts.sum() / (len(CLASSES) * np.maximum(counts, 1)),
                            dtype=torch.float32)
@@ -318,7 +319,7 @@ def train(items, epochs, seed, out_path):
             # Saved at every improvement, so an interrupted run keeps its best model.
             best, best_state = acc, {k: v.clone() for k, v in model.state_dict().items()}
             os.makedirs(os.path.dirname(out_path), exist_ok=True)
-            torch.save({"model_state": best_state, "backbone": "mobilenet_v3_small",
+            torch.save({"model_state": best_state, "backbone": BACKBONE,
                         "num_classes": len(CLASSES), "in_channels": 3, "class_names": CLASSES,
                         "val_accuracy": best, "epoch": ep + 1}, out_path)
     model.load_state_dict(best_state)
@@ -330,7 +331,7 @@ def load_or_train(path, items, epochs, seed, reuse):
 
     if reuse and os.path.exists(path):
         ck = torch.load(path, map_location="cpu", weights_only=False)
-        model = build_model("mobilenet_v3_small", len(CLASSES), 3)
+        model = build_model(ck.get("backbone", BACKBONE), len(CLASSES), 3)
         model.load_state_dict(ck["model_state"])
         print(f"[model] reusing {path}", flush=True)
         return model
@@ -572,11 +573,15 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "deploy", "site", "samples"))
     ap.add_argument("--run", default=os.path.join(ROOT, "runs", "public_v2"))
     ap.add_argument("--epochs", type=int, default=6)
+    ap.add_argument("--backbone", default="mobilenet_v3_small",
+                    choices=("mobilenet_v3_small", "mobilenet_v2"))
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--reuse-model", action="store_true")
     ap.add_argument("--export", action="store_true",
                     help="also write pi5/models/rgb_model.onnx (+ classes.json)")
     args = ap.parse_args()
+    global BACKBONE
+    BACKBONE = args.backbone
 
     import torch
 
@@ -665,11 +670,17 @@ def main():
     result = {
         "datasets": {s: SOURCES[s] for s in sources},
         "split": split_info, "cap_per_source_class": args.cap,
-        "model": {"architecture": "MobileNetV3-Small, ImageNet start, scanner training "
+        "model": {"architecture": {"mobilenet_v2": "MobileNetV2",
+                                   "mobilenet_v3_small": "MobileNetV3-Small"}[BACKBONE]
+                                  + ", ImageNet start, scanner training "
                                   "augmentations, class-weighted loss",
                   "classes": CLASSES, "epochs": args.epochs, "input": "RGB 224 x 224",
                   "version": os.path.basename(os.path.normpath(args.run)),
-                  "training": {**TRAINING, "framework": _framework()}},
+                  "backbone": BACKBONE,
+                  "training": {**TRAINING, "framework": _framework(),
+                               "pretrained": TRAINING["pretrained"].replace(
+                                   "MobileNet_V3_Small", "MobileNet_V2" if BACKBONE ==
+                                   "mobilenet_v2" else "MobileNet_V3_Small")}},
         "test": test, "cross_dataset": cross, "shortcut_check": shortcut,
         "disabled_on_scanner": list(DISABLED_MODEL_CLASSES),
         "min_confidence": min_conf,

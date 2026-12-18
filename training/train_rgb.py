@@ -32,7 +32,9 @@ def build_model(backbone, num_classes, in_channels=3):
     # Reject unknown names rather than silently defaulting. A typo such as
     # "mobilen_v3_small" previously fell through to the else-branch and
     # trained a different architecture than the config asked for.
-    valid = {"mobilenet_v3_small", "efficientnet_b0"}
+    # mobilenet_v2: ReLU6, no squeeze-excite or hard-swish, so it keeps its
+    # accuracy in 8 bits on the Hailo-8 (MobileNetV3 did not: 31 % agreement).
+    valid = {"mobilenet_v3_small", "mobilenet_v2", "efficientnet_b0"}
     if backbone not in valid:
         raise ValueError(
             f"unknown backbone {backbone!r}; expected one of {sorted(valid)}")
@@ -43,6 +45,11 @@ def build_model(backbone, num_classes, in_channels=3):
             _adapt_first_conv(model.features[0][0], in_channels)
         in_features = model.classifier[1].in_features
         model.classifier[1] = nn.Linear(in_features, num_classes)
+    elif backbone == "mobilenet_v2":
+        model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.DEFAULT)
+        if in_channels != 3:
+            _adapt_first_conv(model.features[0][0], in_channels)
+        model.classifier[1] = nn.Linear(model.classifier[1].in_features, num_classes)
     else:  # default: mobilenet_v3_small
         model = models.mobilenet_v3_small(
             weights=models.MobileNet_V3_Small_Weights.DEFAULT)

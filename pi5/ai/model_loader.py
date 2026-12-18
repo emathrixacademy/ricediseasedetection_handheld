@@ -101,14 +101,14 @@ def _build_torchvision(backbone, num_classes, in_channels):
 
     if backbone == "efficientnet_b0":
         model = models.efficientnet_b0(weights=None)
-        first = model.features[0][0]
-        head = model.classifier
-        head[1] = nn.Linear(head[1].in_features, num_classes)
+        first, head, last = model.features[0][0], model.classifier, 1
+    elif backbone == "mobilenet_v2":
+        model = models.mobilenet_v2(weights=None)
+        first, head, last = model.features[0][0], model.classifier, 1
     else:
         model = models.mobilenet_v3_small(weights=None)
-        first = model.features[0][0]
-        head = model.classifier
-        head[3] = nn.Linear(head[3].in_features, num_classes)
+        first, head, last = model.features[0][0], model.classifier, 3
+    head[last] = nn.Linear(head[last].in_features, num_classes)
     if in_channels != 3:
         new = nn.Conv2d(in_channels, first.out_channels, first.kernel_size,
                         first.stride, first.padding, bias=first.bias is not None)

@@ -67,8 +67,11 @@ def leaf_features(img):
     """Feature vector (FEATURE_NAMES order) from an RGB image."""
     a = _small(img)
     h, s, v = _hsv(a)
-    green = (h >= 60) & (h <= 170) & (s > 0.18) & (v > 0.15)
-    yellow = (h >= 40) & (h < 60) & (s > 0.25) & (v > 0.25)
+    # Leaf green: hue 55-130 deg. Rice leaves in the farm photos sit at 53-99
+    # (1st-99th percentile); a green cutting mat (150-166) or blue-green
+    # plastic is not a leaf, and counting it let a desk pass the leaf check.
+    green = (h >= 55) & (h <= 130) & (s > 0.18) & (v > 0.15)
+    yellow = (h >= 40) & (h < 55) & (s > 0.25) & (v > 0.25)
     brown = (h >= 5) & (h < 40) & (s > 0.25) & (v > 0.12)
     plant = green | yellow | brown
     n = max(int(plant.sum()), 1)

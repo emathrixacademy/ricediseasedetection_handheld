@@ -322,10 +322,12 @@ class RiceScanner:
             print(f"[main] image save failed: {exc}")
 
         # 1b. Leaf check: no diagnosis (and no 20 s sweep) without a leaf in view.
-        cover = self.leaf_cover(rgb_img)
-        if cover is not None and cover < config.LEAF_MIN_COVER:
-            print(f"[main] no leaf in view (plant {cover:.0%} of the frame, "
-                  f"need {config.LEAF_MIN_COVER:.0%}); scan not diagnosed")
+        cover, green = self.leaf_cover(rgb_img)
+        if cover is not None and (cover < config.LEAF_MIN_COVER
+                                  or green < config.LEAF_MIN_GREEN):
+            print(f"[main] no leaf in view (plant {cover:.0%}, leaf-green {green:.0%} of the "
+                  f"frame; need {config.LEAF_MIN_COVER:.0%} / {config.LEAF_MIN_GREEN:.0%}); "
+                  f"scan not diagnosed")
             if self.lcd:
                 self.lcd.show_warning(
                     "NO LEAF IN VIEW",
@@ -336,6 +338,7 @@ class RiceScanner:
                 except Exception:
                     pass
             result.update({"no_leaf": True, "plant_cover": round(cover, 3),
+                           "leaf_green": round(green, 3),
                            "rgb_path": rgb_path if self.rgb_cam else None,
                            "nir_path": nir_path if self.nir_cam else None,
                            "battery_v": self.battery_v,
@@ -379,7 +382,7 @@ class RiceScanner:
             if conc:
                 r["concentration_um"], r["concentration_text"] = round(conc[0], 3), conc[1]
         if cover is not None:
-            result["plant_cover"] = round(cover, 3)
+            result["plant_cover"], result["leaf_green"] = round(cover, 3), round(green, 3)
         valid = {r["analyte"]: r["features"] for r in readings if r.get("features")}
         bio_res = self.bio_clf.predict(valid) if self.bio_clf else None
 
@@ -505,12 +508,13 @@ class RiceScanner:
         return bool(blank and features.get("peak_height_ua", 0) <= blank.get("limit_ua", 0))
 
     def leaf_cover(self, rgb_img):
-        """Share of the frame that is plant, or None when it cannot be judged
-        (no frame, or a simulated camera)."""
+        """(plant share, leaf-green share) of the frame, or (None, None) when it
+        cannot be judged (no frame, or a simulated camera)."""
         if rgb_img is None or not self.rgb_cam or getattr(self.rgb_cam, "mock", True):
-            return None
+            return None, None
         from pi5.ai.leaf_features import leaf_features
-        return float(leaf_features(rgb_img)[0])
+        f = leaf_features(rgb_img)
+        return float(f[0]), float(f[0] * f[1])          # plant_cover, green_share x cover
 
     def _log_to_file(self, result, ts):
         """Append the scan to config.SCAN_LOG (one JSON object per line).
@@ -527,7 +531,8 @@ class RiceScanner:
                "biosensor": result.get("biosensor"),
                "fused": result.get("fused"), "mock": result.get("mock"),
                "degraded": result.get("degraded"), "battery_v": result.get("battery_v"),
-               "plant_cover": result.get("plant_cover"), "no_leaf": result.get("no_leaf", False),
+               "plant_cover": result.get("plant_cover"), "leaf_green": result.get("leaf_green"),
+               "no_leaf": result.get("no_leaf", False),
                "electrode_test": result.get("electrode_test")}
         try:
             os.makedirs(os.path.dirname(config.SCAN_LOG) or ".", exist_ok=True)
