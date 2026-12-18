@@ -31,7 +31,7 @@ static const uint16_t C_FAULT   = 0xF800;   // red
 
 static const int16_t MARGIN    = 12;
 static const int16_t HEADER_H  = 38;
-static const int16_t FOOTER_H  = 16;
+static const int16_t FOOTER_H  = 18;     // fits the size-2 button labels
 static const int16_t CARDS     = 3;
 
 struct Layout {
@@ -173,7 +173,41 @@ void Display::drawCard(uint8_t index, const char* label, const String& value,
     }
 }
 
+void Display::drawKeys(int16_t y, int16_t h, uint16_t bg) {
+    tft_.fillRect(0, y, tft_.width(), h, bg);
+    tft_.setTextSize(2);
+    const int16_t ty = y + (h - 16) / 2;
+    const int16_t cw = 12;                                   // size-2 character width
+    tft_.setTextColor(C_TEXT);
+    tft_.setCursor(MARGIN, ty);
+    tft_.print(keys_[0]);
+    tft_.setTextColor(ILI9341_YELLOW);                       // the red button: the action
+    tft_.setCursor((tft_.width() - (int16_t)keys_[1].length() * cw) / 2, ty);
+    tft_.print(keys_[1]);
+    tft_.setTextColor(C_TEXT);
+    tft_.setCursor(tft_.width() - MARGIN - (int16_t)keys_[2].length() * cw, ty);
+    tft_.print(keys_[2]);
+}
+
+void Display::setKeys(const String& left, const String& mid, const String& right) {
+    if (keysSet_ && keys_[0] == left && keys_[1] == mid && keys_[2] == right) return;
+    keys_[0] = left;
+    keys_[1] = mid;
+    keys_[2] = right;
+    keysSet_ = true;
+    if (!ready_) return;
+    if (onImage_) {
+        imageCaption_ = "\x01";         // the next frame repaints the strip
+    } else {
+        drawKeys(tft_.height() - FOOTER_H, FOOTER_H, C_BG);
+    }
+}
+
 void Display::drawFooter(const String& text) {
+    if (keysSet_) {
+        drawKeys(tft_.height() - FOOTER_H, FOOTER_H, C_BG);
+        return;
+    }
     const Layout L = layoutFor(tft_.width(), tft_.height());
     tft_.fillRect(0, L.footerY - 2, tft_.width(), FOOTER_H, C_BG);
     tft_.setTextSize(1);
@@ -605,7 +639,11 @@ bool Display::showJpeg(const uint8_t* data, size_t len, const String& caption) {
     onStatusScreen_ = false;
     onImage_ = true;
 
-    if (caption != imageCaption_ && h <= tft_.height() - CAPTION_H) {
+    const String strip = keysSet_ ? keys_[0] + "|" + keys_[1] + "|" + keys_[2] : caption;
+    if (keysSet_ && strip != imageCaption_ && h <= tft_.height() - CAPTION_H) {
+        drawKeys(tft_.height() - CAPTION_H, CAPTION_H, C_BAR);
+        imageCaption_ = strip;
+    } else if (!keysSet_ && caption != imageCaption_ && h <= tft_.height() - CAPTION_H) {
         const int16_t y = tft_.height() - CAPTION_H;
         tft_.fillRect(0, y, tft_.width(), CAPTION_H, C_BAR);
         tft_.setTextSize(2);

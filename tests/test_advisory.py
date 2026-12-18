@@ -76,11 +76,12 @@ def test_menu_cycles_result_advice_status(tmp_path, monkeypatch):
     scanner.lcd.show_status = lambda status: shown.append(("status", status))
     scanner.lcd.show_result = lambda *a, **k: shown.append(("result", a))
 
-    scanner.handle_button(main_mod.BTN_MENU)          # no scan yet: status
+    scanner.handle_button(main_mod.BTN_MENU)          # no scan yet: NEXT -> mode screen
     assert shown[-1][0] == "status"
     result = scanner.run_scan()
     assert result["advice"] and result["advice"]["actions"]
-    for expected in ("advice", "status", "result", "advice"):
+    # NEXT: advice -> biosensor mode (a status screen) -> status -> result -> advice
+    for expected in ("advice", "status", "status", "result", "advice"):
         scanner.handle_button(main_mod.BTN_MENU)
         assert shown[-1][0] == expected
     assert shown[-1][1] == result["advice"]

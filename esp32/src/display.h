@@ -107,6 +107,11 @@ public:
     // would not decode.
     bool showJpeg(const uint8_t* data, size_t len, const String& caption);
 
+    // What the three buttons do on the current screen (CMD:SHOW:KEYS), drawn
+    // along the bottom edge under the buttons: left, middle (red), right.
+    // Once set they replace the footer text and the preview caption.
+    void setKeys(const String& left, const String& mid, const String& right);
+
     // ----- state the status screen draws -----
     void setAfe(bool adcOk, bool dacOk);
     void setBattery(float volts, bool valid);
@@ -119,6 +124,9 @@ public:
     void tick();
 
 private:
+    void drawKeys(int16_t y, int16_t h, uint16_t bg);
+    String keys_[3];
+    bool   keysSet_ = false;
     void drawFrame(const char* title);
 
     // One card: small grey label, large value, optional detail line. Clears

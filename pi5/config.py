@@ -232,6 +232,13 @@ BIOSENSOR_BLANK_PATH = os.getenv("BIOSENSOR_BLANK_PATH", "pi5/data/biosensor_bla
 # Health snapshot the scanner writes for the update page (pi5/updater.py).
 HEALTH_PATH = os.getenv("HEALTH_PATH", "pi5/data/health.json")
 
+# Buttons, by position under the screen: ids (DATA:BUTTON:<id>; 1 = GPIO32,
+# 2 = GPIO33, 3 = GPIO34) of the LEFT, MIDDLE and RIGHT button. Left = BACK,
+# middle (red) = OK / SCAN, right = NEXT. If BACK and NEXT come out swapped,
+# set BUTTON_LAYOUT=3,1,2 (no rebuild of the firmware needed).
+BUTTON_LAYOUT = [int(x) for x in os.getenv("BUTTON_LAYOUT", "2,1,3").split(",")]
+BUTTON_ROLES = dict(zip(BUTTON_LAYOUT, ("back", "ok", "next")))
+
 # Field update page (pi5/updater.py, its own service); shown on the STATUS screen.
 UPDATER_PORT = int(os.getenv("UPDATER_PORT", "8090"))
 

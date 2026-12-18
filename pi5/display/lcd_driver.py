@@ -32,6 +32,8 @@ not support the Pi 5's RP1 chip).
 
 import os
 
+import numpy as np
+
 from .. import config
 
 LCD_WIDTH = config.LCD_WIDTH
@@ -216,6 +218,14 @@ class LCDDriver:
                    font=_font(13), fill=(20, 16, 0), anchor="mm")
         return img, d
 
+    def set_keys(self, left, middle, right):
+        """Labels drawn under the three buttons (CMD:SHOW:KEYS); sent only on change."""
+        keys = (left, middle, right)
+        if keys == getattr(self, "_keys", None):
+            return
+        self._keys = keys
+        self._send("KEYS", list(keys))
+
     def _send(self, screen, fields=()):
         """esp32 target: send one screen over UART. Never raises."""
         if self.target != "esp32" or self.uart is None:
@@ -287,10 +297,25 @@ class LCDDriver:
                 return buf.getvalue()
         return None
 
+    @staticmethod
+    def _overlay_caption(frame, caption):
+        """Write the caption onto the frame (top-left): the strip under the
+        frame now carries the button labels."""
+        img = Image.fromarray(np.ascontiguousarray(frame)) if not isinstance(frame, Image.Image)             else frame.copy()
+        d = ImageDraw.Draw(img)
+        size = max(14, img.height // 18)
+        font = _font(size)
+        x0, y0, x1, y1 = d.textbbox((0, 0), caption, font=font)
+        d.rectangle((0, 0, x1 - x0 + 12, y1 - y0 + 10), fill=(0, 0, 0))
+        d.text((6, 4 - y0), caption, font=font, fill=(255, 255, 255))
+        return np.asarray(img)
+
     def show_image(self, frame, caption="", bgr=False):
         """Show a camera frame. esp32 target only; returns True when drawn."""
         if self.target != "esp32" or self.uart is None or self.mock:
             return False
+        if caption:
+            frame = self._overlay_caption(frame, caption)
         jpeg = self.encode_preview(frame, bgr=bgr)
         if jpeg is None:
             return False

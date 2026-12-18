@@ -1,4 +1,9 @@
-"""MENU -> "SHUT DOWN?" -> SCAN powers the Pi off; anything else cancels."""
+"""NEXT -> ... -> "SHUT DOWN?" -> OK (red) powers the Pi off; BACK cancels.
+
+Button ids: BTN_MENU (3) = NEXT, BTN_MODE (2) = BACK, BTN_SCAN (1) = OK with
+the default BUTTON_LAYOUT. Without a real ESP32 the ring is status -> mode
+(biosensor) -> shutdown.
+"""
 import pytest
 
 from pi5 import config
@@ -38,9 +43,14 @@ def make_scanner(monkeypatch, command="true"):
     return s
 
 
+def to_shutdown(s):
+    s.handle_button(BTN_MENU)          # -> biosensor mode
+    s.handle_button(BTN_MENU)          # -> shut down?
+
+
 def test_menu_reaches_the_shutdown_screen(monkeypatch):
     s = make_scanner(monkeypatch)
-    s.handle_button(BTN_MENU)
+    to_shutdown(s)
     assert s.screen == "shutdown"
     assert ("warning", "SHUT DOWN?") in s.lcd.calls
 
@@ -50,7 +60,7 @@ def test_scan_on_the_shutdown_screen_powers_off_and_does_not_scan(monkeypatch):
     monkeypatch.setattr(main_mod.RiceScanner, "shutdown",
                         lambda self: ran.append(True) or True)
     s = make_scanner(monkeypatch)
-    s.handle_button(BTN_MENU)
+    to_shutdown(s)
     with pytest.raises(SystemExit) as exc:
         s.handle_button(BTN_SCAN)
     assert exc.value.code == 0 and ran == [True]
@@ -60,13 +70,15 @@ def test_scan_on_the_shutdown_screen_powers_off_and_does_not_scan(monkeypatch):
 @pytest.mark.parametrize("button", [BTN_MENU, BTN_MODE])
 def test_other_buttons_cancel(monkeypatch, button):
     s = make_scanner(monkeypatch)
-    s.handle_button(BTN_MENU)
-    s.handle_button(button)
+    to_shutdown(s)
+    s.handle_button(button)            # BACK cancels, NEXT wraps round to status
     assert s.screen == "status"
 
 
 def test_no_command_means_no_shutdown_screen(monkeypatch):
     s = make_scanner(monkeypatch, command="")
+    s.handle_button(BTN_MENU)
+    assert s.screen == "mode"
     s.handle_button(BTN_MENU)
     assert s.screen == "status"
 
@@ -78,3 +90,23 @@ def test_shutdown_runs_the_command(monkeypatch):
     assert s.shutdown() is True
     assert calls == [["sudo", "-n", "systemctl", "poweroff"]]
     assert ("warning", "SHUTTING DOWN") in s.lcd.calls
+
+
+def test_ok_on_the_mode_screen_changes_the_biosensor_and_back_returns(monkeypatch):
+    s = make_scanner(monkeypatch)
+    s.handle_button(BTN_MENU)
+    assert s.screen == "mode"
+    s.handle_button(BTN_SCAN)
+    assert s.mode_index == 1 and s.screen == "mode" and not s.ran_scan
+    s.handle_button(BTN_MODE)
+    assert s.screen == "status"
+
+
+def test_keys_follow_the_screen(monkeypatch):
+    s = make_scanner(monkeypatch)
+    keys = []
+    s.lcd.set_keys = lambda *k: keys.append(k)
+    to_shutdown(s)
+    assert keys[-1] == ("< CANCEL", "YES", "NEXT >")
+    s.handle_button(BTN_MODE)
+    assert keys[-1] == ("< BACK", "SCAN", "NEXT >")

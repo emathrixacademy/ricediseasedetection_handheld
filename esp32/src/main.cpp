@@ -117,6 +117,10 @@ static void handleShow(const String& rest) {
         if (n < 4) { uart.sendError("BAD_SHOW"); return; }
         display.showPiAdvice(f[0], f[1].length() ? f[1][0] : 'N', f[2] == "1",
                              f[3] == "1", &f[4], n - 4);
+    } else if (rest.startsWith("KEYS:")) {
+        // CMD:SHOW:KEYS:<left>|<middle>|<right>  (button labels, no redraw of the screen)
+        const uint8_t n = splitFields(rest.substring(5), f, 3);
+        display.setKeys(f[0], n > 1 ? f[1] : String(""), n > 2 ? f[2] : String(""));
     } else if (rest.startsWith("WARNING:")) {
         // CMD:SHOW:WARNING:<title>|<message>
         const uint8_t n = splitFields(rest.substring(8), f, 2);
