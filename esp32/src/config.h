@@ -122,8 +122,15 @@
 #define VIRTUAL_GND_V     1.65f   // nominal virtual ground; sweeps use the measured AIN3 value
 #define TIA_RF_OHM        100000.0f  // transimpedance feedback resistor (100 kOhm)
 
-// Battery voltage divider: two 100k resistors -> ratio 2.0 (measured, adjust if needed)
-#define BATT_DIVIDER_RATIO 2.0f
+// Battery voltage divider ratio (pack volts / volts at AIN2). The handheld's
+// pack is a 3-cell (3S) Li-ion, ~12.6 V full: with ratio 2.0 the screen showed
+// 2.07 V for a ~12.4 V pack, so the divider is 6x larger than first assumed
+// (Dec 2026, team measurement). AIN2 then sees at most 12.6 / 12 = 1.05 V.
+// Re-check with a multimeter on the pack and correct here if needed.
+#define BATT_DIVIDER_RATIO 12.0f
+#define BATT_CELLS 3                // cells in series; thresholds below are per cell
+#define BATT_CELL_LOW_V 3.40f       // nearly empty
+#define BATT_CELL_MID_V 3.60f       // getting low
 
 // MCP4725 DAC characteristics
 #define DAC_VREF_MV       3300.0f // DAC reference / supply in millivolts

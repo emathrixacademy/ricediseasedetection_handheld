@@ -13,7 +13,7 @@ Pin-by-pin wiring for the Raspberry Pi 5 + ESP32 handheld rice disease scanner.
 | From | To | Notes |
 |------|----|-------|
 | Solar Panel 20W (5-6V) | Charge Controller **IN** | Outdoor field charging |
-| Charge Controller **OUT** | LiPo 3.7V (JST) | Battery charge / protection |
+| Charge Controller **OUT** | Battery pack, 3S Li-ion (~12.6 V full) | Battery charge / protection |
 | Battery | Power Switch | Main on/off |
 | Power Switch | Buck-Boost **IN** | Regulated conversion |
 | Buck-Boost **OUT 5V / 5A** | Pi 5 USB-C | **Pi 5 requires 5V/5A** |
@@ -139,7 +139,7 @@ loop.
 |------|-----------|-------|
 | ADS1115 AIN0 | U1B OUT (TIA) | Cell current: I = (V_AIN0 − V_AIN3) / 100 kΩ, anodic positive |
 | ADS1115 AIN1 | U1A OUT (RE) | Reference electrode potential |
-| ADS1115 AIN2 | Battery via 2 × 100 kΩ divider | Battery voltage monitor |
+| ADS1115 AIN2 | Battery (3S, ~12.6 V full) via divider, ratio 12 (`BATT_DIVIDER_RATIO`) | Battery voltage monitor |
 | ADS1115 AIN3 | U1D OUT (VGND) | Measured virtual ground, used instead of a fixed 1.65 V |
 | ADS1115 ALERT | → GPIO35 | Ready/alert (10 kΩ pull-up to 3.3 V) |
 | MCP4725 ADDR | → GND | I2C address 0x60 |

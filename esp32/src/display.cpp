@@ -261,9 +261,9 @@ void Display::drawBatteryRow() {
     } else {
         char b[12];
         snprintf(b, sizeof(b), "%.2f V", battVolts_);
-        // 3.7 V LiPo: below 3.4 V it is nearly empty.
-        const bool low  = battVolts_ < 3.40f;
-        const bool mid  = battVolts_ < 3.60f;
+        // Per-cell thresholds times the number of cells (config.h).
+        const bool low  = battVolts_ < BATT_CELL_LOW_V * BATT_CELLS;
+        const bool mid  = battVolts_ < BATT_CELL_MID_V * BATT_CELLS;
         drawCard(1, "BATTERY", b,
                  low ? C_FAULT : (mid ? C_WARN : C_OK),
                  low ? "nearly empty" : (mid ? "getting low" : ""));

@@ -105,18 +105,18 @@ DASHBOARD_PORT = int(os.getenv("DASHBOARD_PORT", "5000"))
 DASHBOARD_HOST = os.getenv("DASHBOARD_HOST", "0.0.0.0")
 
 # ---------------------------------------------------------------------------
-# Battery — single-cell 3.7 V LiPo (1S). NOT a 2S pack.
+# Battery — 3-cell (3S) Li-ion pack, ~12.6 V full.
 # ---------------------------------------------------------------------------
-# The ESP32 reads the pack through a 2 x 100 kOhm divider (ratio 2.0) on
-# ADS1115 AIN2 and reports the already-undivided value via DATA:BATTERY.
-# At full charge 4.2 V / 2 = 2.1 V at the ADC pin, safely inside both the
-# GAIN_ONE +/-4.096 V range and the ADS1115 VDD+0.3 V absolute limit.
-BATTERY_CELLS = 1
-BATTERY_NOMINAL_V = 3.7     # pack nominal
-BATTERY_MIN_V = 3.0         # treated as empty; below this the pack is damaged
-BATTERY_MAX_V = 4.2         # full charge
-BATTERY_DIVIDER_RATIO = 2.0  # must match BATT_DIVIDER_RATIO in esp32/src/config.h
-BATTERY_LOW_V = float(os.getenv("BATTERY_LOW_V", "3.4"))  # warn below this
+# The ESP32 reads the pack through a divider on ADS1115 AIN2 and reports the
+# pack voltage via DATA:BATTERY. The divider ratio is 12 (BATT_DIVIDER_RATIO in
+# esp32/src/config.h): the first firmware assumed 2 and showed 2.07 V for a
+# ~12.4 V pack. At full charge 12.6 / 12 = 1.05 V at the ADC pin.
+BATTERY_CELLS = 3
+BATTERY_NOMINAL_V = 3.7 * BATTERY_CELLS     # 11.1 V
+BATTERY_MIN_V = 3.0 * BATTERY_CELLS         # 9.0 V: empty; below this the cells are damaged
+BATTERY_MAX_V = 4.2 * BATTERY_CELLS         # 12.6 V: full charge
+BATTERY_DIVIDER_RATIO = 12.0  # must match BATT_DIVIDER_RATIO in esp32/src/config.h
+BATTERY_LOW_V = float(os.getenv("BATTERY_LOW_V", str(3.4 * BATTERY_CELLS)))  # 10.2 V: warn
 BATTERY_POLL_S = 60          # how often the Pi asks the ESP32 for the voltage
 
 # ---------------------------------------------------------------------------

@@ -102,7 +102,7 @@ def get_stats(battery_voltage_v=None, inference_time_ms=None):
         "battery_voltage_v": round(float(battery_voltage_v), 2),
         "uptime_seconds": round(time.time() - _START_TIME, 1),
         "inference_time_ms": inference_time_ms,
-        # Display range for the battery gauge: 1S LiPo, 3.0 V empty to 4.2 V
+        # Display range for the battery gauge: 3S Li-ion, 9.0 V empty to 12.6 V
         # full. Exposed so the dashboard cannot invent its own scale.
         "battery_min_v": BATTERY_MIN_V,
         "battery_max_v": BATTERY_MAX_V,
