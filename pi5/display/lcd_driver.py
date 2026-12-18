@@ -270,7 +270,7 @@ class LCDDriver:
         self._show(img, "clear")
 
     @staticmethod
-    def encode_preview(frame, size=None, max_bytes=None, bgr=False):
+    def encode_preview(frame, size=None, max_bytes=None, bgr=False, caption=""):
         """A camera frame as a baseline JPEG the ESP32 can decode.
 
         ``frame`` is an HxWx3 uint8 R, G, B array (the capture classes
@@ -290,6 +290,10 @@ class LCDDriver:
                           max(h, round(img.height * scale))), Image.BILINEAR)
         left, top = (img.width - w) // 2, (img.height - h) // 2
         img = img.crop((left, top, left + w, top + h))
+        if caption:
+            # After the crop: written on the full frame, the centre-crop cut
+            # off the top of the letters.
+            img = Image.fromarray(LCDDriver._overlay_caption(img, caption))
         for quality in (70, 55, 40, 25):
             buf = io.BytesIO()
             img.save(buf, "JPEG", quality=quality, progressive=False)
@@ -314,9 +318,7 @@ class LCDDriver:
         """Show a camera frame. esp32 target only; returns True when drawn."""
         if self.target != "esp32" or self.uart is None or self.mock:
             return False
-        if caption:
-            frame = self._overlay_caption(frame, caption)
-        jpeg = self.encode_preview(frame, bgr=bgr)
+        jpeg = self.encode_preview(frame, bgr=bgr, caption=caption)
         if jpeg is None:
             return False
         try:
