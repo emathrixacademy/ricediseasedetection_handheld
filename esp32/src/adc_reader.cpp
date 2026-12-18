@@ -64,6 +64,11 @@ float ADCReader::readRE() {
 }
 
 float ADCReader::readBattery() {
-    float vdiv = readChannelVolts(ADS_CH_BATT);
-    return vdiv * BATT_DIVIDER_RATIO;
+    // Average 8 conversions: the pack voltage dips with the Pi's load
+    // spikes, and one reading would make the screen jump around.
+    float sum = 0.0f;
+    for (int i = 0; i < 8; i++) {
+        sum += readChannelVolts(ADS_CH_BATT);
+    }
+    return (sum / 8.0f) * BATT_DIVIDER_RATIO;
 }

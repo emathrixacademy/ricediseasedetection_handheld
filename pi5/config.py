@@ -117,7 +117,7 @@ BATTERY_MIN_V = 3.0 * BATTERY_CELLS         # 9.0 V: empty; below this the cells
 BATTERY_MAX_V = 4.2 * BATTERY_CELLS         # 12.6 V: full charge
 BATTERY_DIVIDER_RATIO = 12.0  # must match BATT_DIVIDER_RATIO in esp32/src/config.h
 BATTERY_LOW_V = float(os.getenv("BATTERY_LOW_V", str(3.4 * BATTERY_CELLS)))  # 10.2 V: warn
-BATTERY_POLL_S = 60          # how often the Pi asks the ESP32 for the voltage
+BATTERY_POLL_S = 15          # how often the Pi asks the ESP32 for the voltage
 
 # ---------------------------------------------------------------------------
 # GPIO pin configuration (BCM numbering)

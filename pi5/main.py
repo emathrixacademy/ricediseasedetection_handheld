@@ -103,6 +103,8 @@ class RiceScanner:
         self.battery_v = None
         self._last_battery_poll = 0.0
         self._battery_warned = False
+        from pi5.battery import BatteryTrend
+        self.battery = BatteryTrend(config.BATTERY_CELLS)
 
         # Cameras
         self.rgb_cam = RGBCapture() if RGBCapture else None
@@ -238,9 +240,10 @@ class RiceScanner:
         v = self.uart.get_battery()
         if v is not None:
             self.battery_v = v
+            self.battery.add(v)
             if self.lcd:
                 self.lcd.battery_v = v
-            low = v < config.BATTERY_LOW_V
+            low = v < config.BATTERY_LOW_V and not self.battery.charging()
             if low and not self._battery_warned and self.lcd:
                 self.lcd.show_warning("LOW BATTERY",
                                       f"Battery {v:.2f} V. Charge the scanner "
@@ -482,15 +485,16 @@ class RiceScanner:
 
     # -- event loop ----------------------------------------------------------
 
-    def show_menu(self):
+    def show_menu(self, poll=True):
         """MENU button: battery, biosensor mode and subsystem state."""
         if not self.lcd:
             return
-        self.poll_battery(force=True)
+        if poll:
+            self.poll_battery(force=True)
         mode = " + ".join(config.ANALYTES[a]["label"] for a in self.analytes)
         calibrated = bool(self.bio_clf and self.bio_clf.calibrated)
         self.lcd.show_status({
-            "battery": f"{self.battery_v:.2f} V" if self.battery_v else "unknown",
+            "battery": self.battery.text() if self.battery_v else "unknown",
             "biosensor": mode + ("" if calibrated else " (not calibrated)"),
             "subsystems": "all OK" if not self.degraded else f"{len(self.degraded)} degraded",
             # Where the phone opens the field update page (pi5/updater.py).
@@ -639,7 +643,12 @@ class RiceScanner:
                     self.handle_button(event.get("button"))
                 elif previewing:
                     self.preview_frame(noir=self.screen == "noir")
+                before = self.battery.text()
                 self.poll_battery()
+                # The STATUS screen follows the battery while it is open
+                # (draining in use, rising on the charger).
+                if self.screen == "status" and self.battery.text() != before:
+                    self.show_menu(poll=False)
         except KeyboardInterrupt:
             print("\n[main] shutting down")
         finally:
