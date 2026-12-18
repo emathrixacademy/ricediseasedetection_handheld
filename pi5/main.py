@@ -331,7 +331,9 @@ class RiceScanner:
             if self.lcd:
                 self.lcd.show_warning(
                     "NO LEAF IN VIEW",
-                    "Hold a rice leaf close so it fills the screen, then press SCAN.")
+                    f"Leaf {cover:.0%} (need {config.LEAF_MIN_COVER:.0%}), green "
+                    f"{green:.0%} (need {config.LEAF_MIN_GREEN:.0%}). Hold the leaf "
+                    f"10-15 cm away, in good light, then press SCAN.")
             if self.uart:
                 try:
                     self.uart.set_led("ON")

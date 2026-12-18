@@ -64,11 +64,14 @@ HAILO_HEF_PATH = os.path.join(MODEL_DIR, "rgb_model.hef")  # hailo_inference dem
 # (green, yellow or brown tissue; pi5/ai/leaf_features.py). The models answer
 # with high confidence even for a workbench (Dec 2026: a desk scan came out
 # "rice blast 99.9 %"), so a frame with too little plant is refused. Farm
-# photos: at least 0.84 (1st percentile of 505); the desk scan: 0.31.
-LEAF_MIN_COVER = float(os.getenv("LEAF_MIN_COVER", "0.40"))
+# photos: at least 0.84 (1st percentile of 505); the desk scan: 0.31. But a
+# single rice blade is narrow: held close it fills only a strip of the frame,
+# and 0.40 refused a real leaf. The leaf-green share below is what tells a
+# leaf from a desk, so the plant share only has to rule out an empty frame.
+LEAF_MIN_COVER = float(os.getenv("LEAF_MIN_COVER", "0.12"))
 # ...and at least this share of the frame must be leaf-green (hue 55-130):
 # farm photos >= 0.82, the desk with a green cutting mat 0.05.
-LEAF_MIN_GREEN = float(os.getenv("LEAF_MIN_GREEN", "0.10"))
+LEAF_MIN_GREEN = float(os.getenv("LEAF_MIN_GREEN", "0.08"))
 
 # Test-time averaging of the RGB model (pi5/ai/rgb_classifier.predict_many):
 # frames of the same leaf per scan, each also seen mirrored.
@@ -237,9 +240,11 @@ HEALTH_PATH = os.getenv("HEALTH_PATH", "pi5/data/health.json")
 
 # Buttons, by position under the screen: ids (DATA:BUTTON:<id>; 1 = GPIO32,
 # 2 = GPIO33, 3 = GPIO34) of the LEFT, MIDDLE and RIGHT button. Left = BACK,
-# middle (red) = OK / SCAN, right = NEXT. If BACK and NEXT come out swapped,
-# set BUTTON_LAYOUT=3,1,2 (no rebuild of the firmware needed).
-BUTTON_LAYOUT = [int(x) for x in os.getenv("BUTTON_LAYOUT", "2,1,3").split(",")]
+# middle (red) = OK / SCAN, right = NEXT. Checked on the assembled device
+# (Dec 2026): the middle button sends id 2 (it stepped BACK to SHUT DOWN) and
+# the right one id 1 (it started a scan), so the left one is id 3. If two
+# come out swapped, set BUTTON_LAYOUT (no rebuild of the firmware needed).
+BUTTON_LAYOUT = [int(x) for x in os.getenv("BUTTON_LAYOUT", "3,2,1").split(",")]
 BUTTON_ROLES = dict(zip(BUTTON_LAYOUT, ("back", "ok", "next")))
 
 # Field update page (pi5/updater.py, its own service); shown on the STATUS screen.

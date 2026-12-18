@@ -1,14 +1,16 @@
 """NEXT -> ... -> "SHUT DOWN?" -> OK (red) powers the Pi off; BACK cancels.
 
-Button ids: BTN_MENU (3) = NEXT, BTN_MODE (2) = BACK, BTN_SCAN (1) = OK with
-the default BUTTON_LAYOUT. Without a real ESP32 the ring is status -> mode
+Buttons by role, from config.BUTTON_LAYOUT (left, middle, right ids):
+BTN_MODE = BACK, BTN_SCAN = OK, BTN_MENU = NEXT. Without a real ESP32 the ring is status -> mode
 (biosensor) -> shutdown.
 """
 import pytest
 
 from pi5 import config
 from pi5 import main as main_mod
-from pi5.main import BTN_MENU, BTN_MODE, BTN_SCAN, RiceScanner
+from pi5.main import RiceScanner
+
+BTN_MODE, BTN_SCAN, BTN_MENU = config.BUTTON_LAYOUT   # BACK, OK, NEXT
 
 
 class FakeLCD:
