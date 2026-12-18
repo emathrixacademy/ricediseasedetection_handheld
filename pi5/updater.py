@@ -294,6 +294,95 @@ class Updater:
 
 
 # ------------------------------------------------------------------------------------------
+# Device health
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def _cmd(args, timeout=5):
+    try:
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def device_health(root=ROOT):
+    """Rows (label, value, ok) for the page: the scanner's own snapshot plus the Pi itself."""
+    rows = []
+    hp = os.path.join(root, os.environ.get("HEALTH_PATH", "pi5/data/health.json"))
+    try:
+        with open(hp, encoding="utf-8") as f:
+            h = json.load(f)
+    except (OSError, ValueError):
+        h = {}
+    scanner = _cmd(["systemctl", "is-active", SERVICE]) or "unknown"
+    age = time.time() - float(h.get("time", 0)) if h else None
+    fresh = age is not None and age < 90
+    rows.append(("Scanner", scanner + ("" if fresh or age is None else
+                                      f" (no news for {int(age // 60)} min)"),
+                 scanner == "active" and fresh))
+    if h:
+        rows.append(("Battery", h.get("battery", "unknown"),
+                     bool(h.get("charging")) or (h.get("battery_v") or 0) >= 10.2))
+        rows.append(("ESP32 link", h.get("esp32_link", "?"), h.get("esp32_link") == "connected"))
+        rows.append(("RGB model", h.get("rgb_model", "?"), h.get("rgb_model", "none") != "none"))
+        rows.append(("Biosensor", "calibrated" if h.get("biosensor_calibrated")
+                     else "not calibrated (left out of diagnosis)", True))
+        et = h.get("electrode_test")
+        rows.append(("Electrode test",
+                     f"{et.get('verdict')} ({et.get('time', '')}), real reading > "
+                     f"{float(et.get('limit_ua') or 0):.2f} uA" if et else "not run yet (MENU)",
+                     bool(et) and et.get("verdict") == "PASS"))
+        deg = h.get("degraded") or []
+        rows.append(("Subsystems", "all OK" if not deg else "; ".join(deg), not deg))
+        ls = h.get("last_scan")
+        if ls and ls.get("id"):
+            conf = ls.get("confidence")
+            rows.append(("Last scan", f"{ls.get('diagnosis')}"
+                         + (f" {100 * float(conf):.0f}%" if conf is not None else ""), True))
+    t = _read("/sys/class/thermal/thermal_zone0/temp")
+    if t:
+        c = int(t) / 1000
+        rows.append(("CPU temperature", f"{c:.0f} C", c < 75))
+    thr = _cmd(["vcgencmd", "get_throttled"])
+    if thr:
+        bits = int(thr.split("=")[-1], 16)
+        now_bad = bits & 0xF
+        text = "OK" if bits == 0 else " ".join(
+            x for x in ("UNDER-VOLTAGE now" if bits & 0x1 else "",
+                        "throttled now" if bits & 0x4 else "",
+                        "(under-voltage earlier)" if bits & 0x10000 else "") if x)
+        rows.append(("Power / throttling", text, not now_bad))
+    try:
+        import psutil
+        vm = psutil.virtual_memory()
+        rows.append(("Memory", f"{vm.percent:.0f}% used", vm.percent < 90))
+    except ImportError:
+        pass
+    du = shutil.disk_usage(root)
+    rows.append(("Storage free", f"{du.free / 1e9:.1f} GB", du.free > 1e9))
+    up = _read("/proc/uptime")
+    if up:
+        s = int(float(up.split()[0]))
+        rows.append(("Uptime", f"{s // 3600} h {s % 3600 // 60} min", True))
+    ssid = _cmd(["iwgetid", "-r"])
+    if ssid:
+        lines = _read("/proc/net/wireless").splitlines()
+        sig = lines[2].split()[2].rstrip(".") if len(lines) > 2 else ""
+        rows.append(("WiFi", ssid + (f", signal {sig}/70" if sig else ""), True))
+    hailo = os.path.exists("/dev/hailo0")
+    rows.append(("Hailo-8", "present" if hailo else "not detected", hailo))
+    return rows
+
+
+# ------------------------------------------------------------------------------------------
 # Web page
 
 
@@ -318,7 +407,11 @@ HOME = """<h1>Scanner update</h1>
 <p class="muted">Choose the <b>ricescanner-update-....zip</b> downloaded from the project website
 (Team sign-in &rarr; Updates). Keep the scanner switched on until it says DONE.</p>
 <input type="file" id="f" accept=".zip"><button id="go" disabled>Install</button>
-<pre id="log">{log}</pre><p><a href="/logout">Sign out</a></p>
+<pre id="log">{log}</pre>
+<h1 style="margin-top:24px">Device health</h1>
+<table id="health">{health}</table>
+<p class="muted">Refreshes every 10 s.</p>
+<p><a href="/logout">Sign out</a></p>
 <script>
 const f=document.getElementById('f'),go=document.getElementById('go'),log=document.getElementById('log');
 f.onchange=()=>{{go.disabled=!f.files.length}};
@@ -331,6 +424,10 @@ function poll(){{fetch('/api/status').then(r=>r.json()).then(s=>{{log.textConten
  if(s.busy)setTimeout(poll,1500);else{{go.disabled=false;
   log.textContent+='\\n\\n'+(s.result==='ok'?'DONE':s.result==='rolled back'?'NOT INSTALLED: the previous version is running again':'NOT INSTALLED')}}}})
  .catch(()=>setTimeout(poll,3000))}}
+function health(){{fetch('/api/health').then(r=>r.json()).then(rows=>{{
+ document.getElementById('health').innerHTML=rows.map(r=>'<tr><td class="muted">'+esc(r[0])+'</td><td'+(r[2]?'':' class="bad"')+'>'+esc(r[1])+'</td></tr>').join('')}}).catch(()=>{{}})}}
+function esc(s){{return String(s).replace(/[<>&]/g,c=>({{'<':'&lt;','>':'&gt;','&':'&amp;'}})[c])}}
+setInterval(health,10000);
 {autopoll}
 </script>"""
 
@@ -380,9 +477,19 @@ def create_app(updater: Updater | None = None, password: str = PASSWORD):
     def home():
         import html
         cur = upd.current()
+        health = "".join(
+            f'<tr><td class="muted">{html.escape(a)}</td>'
+            f'<td{"" if ok else " class=bad"}>{html.escape(str(b))}</td></tr>'
+            for a, b, ok in device_health(upd.root))
         return page(HOME.format(**{k: html.escape(str(v) or "-") for k, v in cur.items()},
+                                health=health,
                                 log=html.escape("\n".join(upd.log_lines)),
                                 autopoll="poll();" if upd.busy else ""))
+
+    @app.get("/api/health")
+    @signed_in
+    def health():
+        return json.dumps(device_health(upd.root)), 200, {"Content-Type": "application/json"}
 
     @app.get("/api/status")
     @signed_in

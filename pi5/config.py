@@ -226,6 +226,12 @@ CAPTURE_RESOLUTION = (640, 480)      # native capture size
 IMAGE_DIR = "pi5/data/images"
 # Every scan, one JSON line: the scanner's own training record (pi5/main.py).
 SCAN_LOG = os.getenv("SCAN_LOG", "pi5/data/scans.jsonl")
+# Blank level from the last electrode test (pi5/electrode_check.py, MENU ->
+# ELECTRODE TEST?); scans whose peak is not above it are marked "blank".
+BIOSENSOR_BLANK_PATH = os.getenv("BIOSENSOR_BLANK_PATH", "pi5/data/biosensor_blank.json")
+# Health snapshot the scanner writes for the update page (pi5/updater.py).
+HEALTH_PATH = os.getenv("HEALTH_PATH", "pi5/data/health.json")
+
 # Field update page (pi5/updater.py, its own service); shown on the STATUS screen.
 UPDATER_PORT = int(os.getenv("UPDATER_PORT", "8090"))
 

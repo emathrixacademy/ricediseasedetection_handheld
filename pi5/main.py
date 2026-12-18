@@ -229,6 +229,39 @@ class RiceScanner:
             readings.append(r)
         return readings
 
+    def write_health(self):
+        """Snapshot for the update page's Device health (pi5/updater.py)."""
+        from pi5.electrode_check import load_blank
+        r = getattr(self, "last_result", None) or {}
+        fused = r.get("fused") or {}
+        rgb = getattr(self, "rgb_clf", None)
+        blank = load_blank(config.BIOSENSOR_BLANK_PATH) or {}
+        health = {
+            "time": time.time(),
+            "battery_v": self.battery_v,
+            "battery": self.battery.text() if self.battery_v else "unknown",
+            "charging": bool(self.battery_v and self.battery.charging()),
+            "degraded": list(getattr(self, "degraded", [])),
+            "rgb_model": (f"{os.path.basename(getattr(rgb.model, 'path', '') or '')} on "
+                          f"{rgb.backend}") if rgb and not rgb.mock else "none",
+            "biosensor_calibrated": bool(getattr(self, "bio_clf", None)
+                                         and self.bio_clf.calibrated),
+            "electrode_test": {k: blank.get(k) for k in ("verdict", "time", "blank_peak_ua",
+                                                         "limit_ua")} if blank else None,
+            "esp32_link": "simulated" if not self.uart or getattr(self.uart, "mock", True)
+                          else "connected",
+            "last_scan": {"id": r.get("scan_id"), "diagnosis": fused.get("final_diagnosis"),
+                          "confidence": fused.get("final_confidence")} if r else None,
+        }
+        try:
+            os.makedirs(os.path.dirname(config.HEALTH_PATH) or ".", exist_ok=True)
+            tmp = config.HEALTH_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(health, f, default=str)
+            os.replace(tmp, config.HEALTH_PATH)
+        except OSError as exc:
+            print(f"[main] health write failed: {exc}")
+
     def poll_battery(self, force=False):
         """Ask the ESP32 for the battery voltage every BATTERY_POLL_S."""
         if not self.uart:
@@ -249,6 +282,8 @@ class RiceScanner:
                                       f"Battery {v:.2f} V. Charge the scanner "
                                       f"(solar or USB) before the next scans.")
             self._battery_warned = low
+        if hasattr(self, "battery"):
+            self.write_health()
         return self.battery_v
 
     # -- pipeline ------------------------------------------------------------
@@ -403,6 +438,8 @@ class RiceScanner:
                 details[label] = (r.get("concentration_text")
                                   or (f"{f['peak_height_ua']:.2f} uA" if f
                                       else r.get("status", "-").replace("_", " ").lower()))
+                if f and not r.get("concentration_text") and self._at_blank(f):
+                    details[label] += " (blank)"   # not above the electrode-test blank
             details["Fused"] = "+".join(fused.get("modalities", [])) or "-"
             self.lcd.show_result(
                 fused.get("final_diagnosis", "unknown"),
@@ -412,6 +449,7 @@ class RiceScanner:
             )
         self.last_result = result
         self.screen = "result"
+        self.write_health()
         if self.uart:
             try:
                 self.uart.set_led("ON")
@@ -424,6 +462,43 @@ class RiceScanner:
             self._log_to_db(result, session_notes)
 
         return result
+
+    def run_electrode_test(self):
+        """Three blank sweeps; PASS / WARN / FAIL on the screen; keeps the blank level."""
+        from pi5 import electrode_check as ec
+
+        readings = []
+        for n in range(ec.SWEEPS):
+            if self.lcd:
+                self.lcd.show_status({"electrode test": f"sweep {n + 1} of {ec.SWEEPS}",
+                                      "time": f"about {20 * (ec.SWEEPS - n)} s",
+                                      "probe": "dry or in clean water"})
+            r = self.uart.trigger_scan("H2O2") if self.uart else None
+            if isinstance(r, dict):
+                r["features"] = None
+                if r.get("type") == "biosensor" and r.get("valid") and r.get("raw_json")                         and extract_features:
+                    r["features"] = extract_features(r["raw_json"], 1)
+                readings.append(r)
+        res = ec.evaluate(readings, config.BIOSENSOR_FULL_SCALE_UA)
+        ec.save_blank(res, config.BIOSENSOR_BLANK_PATH)
+        print(f"[main] electrode test: {res['verdict']} - {res['reason']} {res}")
+        self._log_to_file({"scan_id": "electrode-test", "electrode_test": res,
+                           "biosensor": readings}, int(time.time()))
+        if self.lcd:
+            rows = {"electrode test": res["verdict"]}
+            if "blank_peak_ua" in res:
+                rows["blank / noise"] = f"{res['blank_peak_ua']:.2f} / {res['noise_ua']:.3f} uA"
+                rows["real reading >"] = f"{res['limit_ua']:.2f} uA"
+            rows["why"] = res["reason"][:60]
+            self.lcd.show_status(rows)
+        self.screen = "status"
+        return res
+
+    def _at_blank(self, features):
+        """True when a peak is not above the last electrode test's blank limit."""
+        from pi5.electrode_check import load_blank
+        blank = load_blank(config.BIOSENSOR_BLANK_PATH)
+        return bool(blank and features.get("peak_height_ua", 0) <= blank.get("limit_ua", 0))
 
     def leaf_cover(self, rgb_img):
         """Share of the frame that is plant, or None when it cannot be judged
@@ -448,7 +523,8 @@ class RiceScanner:
                "biosensor": result.get("biosensor"),
                "fused": result.get("fused"), "mock": result.get("mock"),
                "degraded": result.get("degraded"), "battery_v": result.get("battery_v"),
-               "plant_cover": result.get("plant_cover"), "no_leaf": result.get("no_leaf", False)}
+               "plant_cover": result.get("plant_cover"), "no_leaf": result.get("no_leaf", False),
+               "electrode_test": result.get("electrode_test")}
         try:
             os.makedirs(os.path.dirname(config.SCAN_LOG) or ".", exist_ok=True)
             with open(config.SCAN_LOG, "a", encoding="utf-8") as f:
@@ -579,12 +655,20 @@ class RiceScanner:
         order = (["preview"] if self.preview_available() else []) +                 (["noir"] if self.noir_preview_available() else []) + ["status"]
         if r:
             order += ["result", "advice"]
+        if self.uart and not getattr(self.uart, "mock", True):
+            order += ["electrode"]          # only with a real ESP32 to sweep
         if config.SHUTDOWN_COMMAND:
             order += ["shutdown"]
         i = order.index(self.screen) if self.screen in order else -1
         self.screen = order[(i + 1) % len(order)]
 
-        if self.screen == "shutdown":
+        if self.screen == "electrode":
+            if self.lcd:
+                self.lcd.show_warning(
+                    "ELECTRODE TEST?",
+                    "Probe dry or in clean water. SCAN = 3 test sweeps (about 1 min). "
+                    "MENU = skip.")
+        elif self.screen == "shutdown":
             if self.lcd:
                 self.lcd.show_warning(
                     "SHUT DOWN?",
@@ -626,6 +710,9 @@ class RiceScanner:
             return False
 
     def handle_button(self, button):
+        if self.screen == "electrode" and button == BTN_SCAN:
+            self.run_electrode_test()
+            return
         if self.screen == "shutdown":
             # SCAN confirms; anything else cancels. A scan never starts from
             # this screen, so one stray press cannot power the Pi off.

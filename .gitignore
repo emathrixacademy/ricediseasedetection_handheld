@@ -26,6 +26,8 @@ training/dataset/farm/
 training/dataset/device/
 pi5/data/images/*
 pi5/data/scans.jsonl
+pi5/data/biosensor_blank.json
+pi5/data/health.json
 !pi5/data/images/.gitkeep
 pi5/models/*
 !pi5/models/.gitkeep
@@ -79,3 +81,7 @@ acceleras.log
 hailo_sdk.client.log
 system_reqs_results.log
 .install_logs/
+
+# Hailo Dataflow Compiler caches (written to the current folder while compiling)
+bias_correction_cache_*/
+*.har
