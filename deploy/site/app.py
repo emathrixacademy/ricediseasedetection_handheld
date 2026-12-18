@@ -505,8 +505,8 @@ class Handler(BaseHTTPRequestHandler):
         if not labeler.enabled():
             return self._label_page(labeler.not_set_up_body(), 404)
         if not labeler.signed_in(self.headers.get("Cookie", "")):
-            if path == "/label":
-                return self._label_page(labeler.login_body())
+            if path in labeler.LOGIN_RETURN:          # a page: show the sign-in form
+                return self._label_page(labeler.login_body(next_path=path))
             return self._send(401, "sign in first", "text/plain", self.PRIVATE)
         if path == "/label":
             return self._label_page(labeler.app_body())
@@ -541,11 +541,12 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(n)
         if path == "/label/login":
             form = urllib.parse.parse_qs(body.decode("utf-8", "replace"))
+            back = labeler.safe_next(form.get("next", ["/label"])[0])
             if labeler.login_ok(form.get("username", [""])[0], form.get("password", [""])[0]):
-                return self._send(303, "", headers=dict(self.PRIVATE, Location="/label",
+                return self._send(303, "", headers=dict(self.PRIVATE, Location=back,
                                                        **{"Set-Cookie": labeler.cookie_value()}))
             time.sleep(1.5)                          # slow down guessing
-            return self._label_page(labeler.login_body(error=True), 401)
+            return self._label_page(labeler.login_body(error=True, next_path=back), 401)
         if path == "/label/logout":
             return self._send(204, "", headers={"Set-Cookie": labeler.cookie_value(clear=True)})
         if path == "/label/upload":                  # scripts/upload_farm_photos.py

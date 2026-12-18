@@ -247,6 +247,7 @@ def labels_csv_bytes() -> bytes:
 LOGIN = """<h1>Photo labelling</h1>
 <p class="muted">Team only. The farm photos are private.</p>
 {msg}<form method="post" action="/label/login" style="display:flex;gap:8px;flex-wrap:wrap">
+<input type="hidden" name="next" value="{next}">
 <input name="username" placeholder="Username" autocomplete="username" required
 style="flex:1;min-width:160px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">
 <input type="password" name="password" placeholder="Password" autocomplete="current-password" required
@@ -323,9 +324,17 @@ document.onkeydown=e=>{if(e.target.tagName==='INPUT')return;const l=LABELS.find(
 </script>"""
 
 
-def login_body(error: bool = False) -> str:
+# Pages a sign-in may return to (never an arbitrary URL).
+LOGIN_RETURN = ("/label", "/label/updates")
+
+
+def safe_next(path: str) -> str:
+    return path if path in LOGIN_RETURN else "/label"
+
+
+def login_body(error: bool = False, next_path: str = "/label") -> str:
     msg = '<p class="note">Wrong username or password.</p>' if error else ""
-    return LOGIN.format(msg=msg)
+    return LOGIN.format(msg=msg, next=safe_next(next_path))
 
 
 def app_body() -> str:
