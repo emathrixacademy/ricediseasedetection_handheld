@@ -138,3 +138,23 @@ def test_show_image_sends_header_then_payload_and_waits_for_ack():
 def test_show_image_reports_an_esp32_error():
     b = _bridge(b"ERR:IMG_DECODE\n")
     assert b.show_image(b"\xff\xd8\xff\xd9") is False
+
+
+def test_button_labels_reach_the_esp32():
+    """CMD:SHOW:KEYS is a known screen all the way from LCDDriver to the UART line."""
+    from pi5.comms.uart_bridge import format_show
+
+    assert format_show("KEYS", ["< BACK", "SCAN", "NEXT >"]) == "CMD:SHOW:KEYS:< BACK|SCAN|NEXT >"
+
+    sent = []
+
+    class Uart:
+        def show(self, screen, fields=()):
+            sent.append(format_show(screen, fields))
+
+    from pi5.display.lcd_driver import LCDDriver
+    lcd = LCDDriver.__new__(LCDDriver)
+    lcd.target, lcd.uart, lcd.mock = "esp32", Uart(), False
+    lcd.set_keys("< BACK", "SCAN", "NEXT >")
+    lcd.set_keys("< BACK", "SCAN", "NEXT >")          # unchanged: not sent again
+    assert sent == ["CMD:SHOW:KEYS:< BACK|SCAN|NEXT >"]

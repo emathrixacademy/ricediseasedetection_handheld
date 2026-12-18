@@ -46,7 +46,7 @@ from .. import config
 
 # The ESP32 drops a line longer than 512 bytes, so a screen is capped below it.
 SHOW_MAX_LEN = 480
-SHOW_SCREENS = ("STATUS", "RESULT", "ADVICE", "WARNING", "HOME")
+SHOW_SCREENS = ("STATUS", "RESULT", "ADVICE", "WARNING", "HOME", "KEYS")
 
 
 def show_text(value, limit=120):
